@@ -26,3 +26,4 @@
 - detekt 1.23.8 embarque Kotlin 2.0.21 : la convention force cette version sur la configuration `detekt`.
 - Les modules JVM ciblent Java 17 (consommés par Android) même si le JDK est 21.
 - Le jeton d'appairage ne doit jamais apparaître dans un log.
+- Tests JUnit 5 en expression (`fun x() = runBlocking { … }`) : typer `: Unit`, sinon JUnit ignore le test sans rien dire.
