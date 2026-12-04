@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    VizyoHub runs on a projector of the home network and serves plain HTTP (port 8765):
+    a LAN device has no domain name, so it cannot hold a trusted TLS certificate.
+    Cleartext is therefore allowed. The server itself refuses non-private client addresses,
+    and the bearer token only travels on the local Wi-Fi.
+    A per-domain whitelist is not possible: the projector address is discovered at runtime.
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <!-- Deliberate, see above: lint flags any cleartext base configuration. -->
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
+</network-security-config>

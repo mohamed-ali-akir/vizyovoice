@@ -1,0 +1,64 @@
+package dev.vizyovoice.remote.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.vizyovoice.remote.AppContainer
+import dev.vizyovoice.remote.ui.macros.MacrosScreen
+import dev.vizyovoice.remote.ui.macros.MacrosViewModel
+import dev.vizyovoice.remote.ui.pairing.PairingScreen
+import dev.vizyovoice.remote.ui.pairing.PairingViewModel
+import dev.vizyovoice.remote.ui.remote.RemoteScreen
+import dev.vizyovoice.remote.ui.remote.RemoteViewModel
+import dev.vizyovoice.remote.ui.settings.SettingsScreen
+
+/** Entry point of the UI: picks the screen from the [AppViewModel] state. */
+@Composable
+fun VizyoRemoteRoot(container: AppContainer) {
+    val app: AppViewModel = viewModel { AppViewModel(container.store) }
+    val screen by app.screen.collectAsStateWithLifecycle()
+
+    when (val current = screen) {
+        Screen.Loading -> {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        }
+
+        is Screen.Pairing -> {
+            val pairing: PairingViewModel =
+                viewModel {
+                    PairingViewModel(container.discovery, container.apiClient, container.store, container.deviceName)
+                }
+            PairingScreen(viewModel = pairing, notice = current.notice)
+        }
+
+        is Screen.Paired -> {
+            if (current.destination != Destination.Remote) BackHandler(onBack = app::back)
+            when (current.destination) {
+                Destination.Remote -> {
+                    val remote: RemoteViewModel = viewModel { RemoteViewModel(container.apiClient, app::onUnauthorized) }
+                    RemoteScreen(
+                        viewModel = remote,
+                        onOpenMacros = { app.open(Destination.Macros) },
+                        onOpenSettings = { app.open(Destination.Settings) },
+                    )
+                }
+
+                Destination.Macros -> {
+                    val macros: MacrosViewModel = viewModel { MacrosViewModel(container.apiClient, app::onUnauthorized) }
+                    MacrosScreen(viewModel = macros, onBack = app::back)
+                }
+
+                Destination.Settings -> {
+                    SettingsScreen(address = current.address, onForget = app::forgetProjector, onBack = app::back)
+                }
+            }
+        }
+    }
+}
