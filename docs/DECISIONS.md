@@ -38,9 +38,9 @@ Format : contexte → décision → conséquences.
   | Interpréteur | Précision | Latence moyenne | p95 |
   |---|---:|---:|---:|
   | Règles seules | 80 % | 0,1 ms | 0,1 ms |
-  | qwen2.5:3b puis règles | 72 % | 231 ms | 390 ms |
+  | qwen2.5:3b puis règles | 74 % | 258 ms | 454 ms |
   | qwen3.5:4b puis règles, raisonnement actif | 86 % | 1 813 ms | 2 506 ms |
-  | qwen3.5:4b puis règles, `"think": false` | 90 % | 643 ms | 1 050 ms |
+  | qwen3.5:4b puis règles, `"think": false` | 90 % | 628 ms | 1 020 ms |
 
 - **Décision** : `qwen3.5:4b` par défaut, avec `"think": false` dans chaque requête `/api/chat`. Le 3B se trompe plus que les règles seules (il invente des paliers de volume, répond par `show_message` aux phrases ambiguës). Le raisonnement du 4B frôle le délai de 2,5 s sans gagner en précision.
 - **Conséquences** : le modèle reste modifiable dans l'écran Réglages du projecteur. Si le modèle n'est pas installé, Ollama répond 404 et les règles prennent le relais (« mode hors ligne »). Relancer `./gradlew :eval:run` (variable `EVAL_MODELS`) avant tout changement de modèle.

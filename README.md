@@ -178,9 +178,9 @@ Précision sur les 50 phrases du jeu d'évaluation, latence mesurée sur le PC d
 | Interpréteur | Précision | Latence moyenne | p95 |
 |---|---:|---:|---:|
 | Règles seules (hors ligne) | 80 % | 0,1 ms | 0,1 ms |
-| `qwen2.5:3b` puis règles | 72 % | 231 ms | 390 ms |
+| `qwen2.5:3b` puis règles | 74 % | 258 ms | 454 ms |
 | `qwen3.5:4b` puis règles, raisonnement actif | 86 % | 1 813 ms | 2 506 ms |
-| **`qwen3.5:4b` puis règles, `think: false` (défaut)** | **90 %** | **643 ms** | **1 050 ms** |
+| **`qwen3.5:4b` puis règles, `think: false` (défaut)** | **90 %** | **628 ms** | **1 020 ms** |
 
 Les règles échouent sur les phrases libres (« on se regarde des vidéos de chats », « c'est trop fort »). Le LLM les comprend.
 

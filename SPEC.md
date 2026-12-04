@@ -124,7 +124,7 @@ Détail au format ADR dans `docs/DECISIONS.md`. Résumé :
 - JDK Temurin 21, Gradle 9.9.3, AGP 9.5.3 (Kotlin intégré), Kotlin 2.5.0, compileSdk 37.
 - detekt 1.23.8 : seule version stable (2.0 encore en alpha) ; le classpath Kotlin de detekt est forcé sur sa version.
 - `out-storage` en Kotlin/JVM via `datastore-preferences-core` : testable sans Android.
-- Modèle par défaut `qwen3.5:4b` avec `think: false` : 90 % sur l'éval, p95 1,05 s, contre 72 % pour `qwen2.5:3b` (ADR-006).
+- Modèle par défaut `qwen3.5:4b` avec `think: false` : 90 % sur l'éval, p95 1,02 s, contre 74 % pour `qwen2.5:3b` (ADR-006).
 
 ## Écarts avec le prompt d'origine (et pourquoi)
 
