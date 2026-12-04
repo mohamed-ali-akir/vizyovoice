@@ -5,8 +5,12 @@ import dev.vizyovoice.contracts.CommandRequest
 import dev.vizyovoice.contracts.ErrorDto
 import dev.vizyovoice.contracts.FeedbackDto
 import dev.vizyovoice.contracts.MacroDto
+import dev.vizyovoice.contracts.PairRequest
+import dev.vizyovoice.contracts.PairResponse
 import dev.vizyovoice.contracts.UtteranceRequest
+import dev.vizyovoice.domain.error.DomainError
 import dev.vizyovoice.domain.error.Outcome
+import dev.vizyovoice.domain.port.inbound.PairDevice
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -47,11 +51,35 @@ fun Application.vizyoModule(
         exception<SerializationException> { call, _ -> call.respond(HttpStatusCode.BadRequest, BAD_REQUEST) }
         exception<IllegalArgumentException> { call, _ -> call.respond(HttpStatusCode.BadRequest, BAD_REQUEST) }
     }
+    // Two sibling subtrees, each with its full ordered guard list: network and rate limit always run first,
+    // and run once per request (nested route plugins would run in an unspecified order).
     routing {
         guarded("PublicGuards", security.publicGuards) {
+            deps.pairDevice?.let { pairingRoute(it) }
             deps.extraPublicRoutes(this)
-            guarded("ProtectedGuards", security.protectedGuards) {
-                protectedRoutes(deps)
+        }
+        guarded("ProtectedGuards", security.publicGuards + security.protectedGuards) {
+            protectedRoutes(deps)
+        }
+    }
+}
+
+private fun Route.pairingRoute(pairing: PairDevice) {
+    post(Api.PAIR) {
+        val request = call.receive<PairRequest>()
+        when (val result = pairing.pair(request.pin, request.deviceName)) {
+            is Outcome.Success -> {
+                call.respond(PairResponse(result.value))
+            }
+
+            is Outcome.Failure -> {
+                val status =
+                    when (result.error) {
+                        DomainError.InvalidPin -> HttpStatusCode.Unauthorized
+                        DomainError.StorageUnavailable -> HttpStatusCode.ServiceUnavailable
+                        else -> HttpStatusCode.Conflict
+                    }
+                call.respond(status, ErrorDto(result.error.code(), result.error.message))
             }
         }
     }

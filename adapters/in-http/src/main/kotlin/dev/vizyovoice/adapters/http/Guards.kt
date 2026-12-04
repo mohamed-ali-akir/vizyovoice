@@ -1,0 +1,109 @@
+package dev.vizyovoice.adapters.http
+
+import dev.vizyovoice.contracts.ErrorDto
+import dev.vizyovoice.domain.port.inbound.PairDevice
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.plugins.origin
+import io.ktor.server.response.header
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
+
+/** Socket peer address (never X-Forwarded-For: the hub sits on the LAN, no proxy is trusted). */
+internal val defaultRemote: (ApplicationCall) -> String = { it.request.origin.remoteAddress }
+
+/** Refuses any client outside private, loopback or link-local ranges. */
+class PrivateNetworkGuard(
+    private val remote: (ApplicationCall) -> String = defaultRemote,
+) : RequestGuard {
+    override suspend fun check(call: ApplicationCall): GuardResult =
+        if (isPrivate(remote(call))) {
+            GuardResult.Allowed
+        } else {
+            GuardResult.Rejected(HttpStatusCode.Forbidden, ErrorDto("forbidden_network", "Accès réservé au réseau local."))
+        }
+
+    companion object {
+        private val IPV4 = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
+
+        /** Only IP literals are parsed (no DNS lookup); "localhost" is the test/loopback alias. */
+        fun isPrivate(host: String): Boolean {
+            val literal = host.removePrefix("[").removeSuffix("]").substringBefore('%')
+            if (literal == "localhost") return true
+            if (!IPV4.matches(literal) && !literal.contains(':')) return false
+            val address = runCatching { InetAddress.getByName(literal) }.getOrNull() ?: return false
+            return when (address) {
+                is Inet4Address -> address.isSiteLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress
+                is Inet6Address -> address.isLoopbackAddress || address.isLinkLocalAddress || isUniqueLocal(address)
+                else -> false
+            }
+        }
+
+        private fun isUniqueLocal(address: Inet6Address): Boolean = (address.address[0].toInt() and ULA_MASK) == ULA_PREFIX
+
+        private const val ULA_MASK = 0xFE
+        private const val ULA_PREFIX = 0xFC
+    }
+}
+
+/** Sliding one-second window: at most [maxPerSecond] requests per client address. */
+class RateLimitGuard(
+    private val maxPerSecond: Int = DEFAULT_MAX,
+    private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val remote: (ApplicationCall) -> String = defaultRemote,
+) : RequestGuard {
+    private val windows = LinkedHashMap<String, ArrayDeque<Long>>()
+
+    override suspend fun check(call: ApplicationCall): GuardResult {
+        if (allow(remote(call))) return GuardResult.Allowed
+        call.response.header(HttpHeaders.RetryAfter, "1")
+        return GuardResult.Rejected(
+            HttpStatusCode.TooManyRequests,
+            ErrorDto("rate_limited", "Trop de requêtes : réessayez dans un instant."),
+        )
+    }
+
+    @Synchronized
+    internal fun allow(client: String): Boolean {
+        val now = nowMillis()
+        val window = windows.getOrPut(client) { ArrayDeque() }
+        while (window.isNotEmpty() && now - window.first() >= WINDOW_MILLIS) window.removeFirst()
+        if (window.size >= maxPerSecond) return false
+        window.addLast(now)
+        if (windows.size > MAX_CLIENTS) windows.remove(windows.keys.first())
+        return true
+    }
+
+    private companion object {
+        const val DEFAULT_MAX = 10
+        const val WINDOW_MILLIS = 1_000L
+        const val MAX_CLIENTS = 256
+    }
+}
+
+/** `Authorization: Bearer <token>` checked against paired devices. The token is never logged nor echoed. */
+class BearerGuard(
+    private val pairing: PairDevice,
+) : RequestGuard {
+    override suspend fun check(call: ApplicationCall): GuardResult {
+        val header = call.request.headers[HttpHeaders.Authorization].orEmpty()
+        val token =
+            header
+                .takeIf { it.startsWith(PREFIX, ignoreCase = true) }
+                ?.substring(PREFIX.length)
+                ?.trim()
+                .orEmpty()
+        if (token.isNotEmpty() && pairing.isAuthorized(token)) return GuardResult.Allowed
+        call.response.header(HttpHeaders.WWWAuthenticate, "Bearer")
+        return GuardResult.Rejected(
+            HttpStatusCode.Unauthorized,
+            ErrorDto("unauthorized", "Téléphone non appairé : saisissez le code affiché sur le projecteur."),
+        )
+    }
+
+    private companion object {
+        const val PREFIX = "Bearer "
+    }
+}

@@ -30,7 +30,14 @@ data class HttpSecurity(
     val protectedGuards: List<RequestGuard> = emptyList(),
 ) {
     companion object {
-        /** Sprint 1: no security yet. */
+        /** No security (tests, local experiments). */
         val NONE = HttpSecurity()
+
+        /** Production: LAN only, 10 req/s per client, bearer token on everything but pairing. */
+        fun standard(pairing: dev.vizyovoice.domain.port.inbound.PairDevice) =
+            HttpSecurity(
+                publicGuards = listOf(PrivateNetworkGuard(), RateLimitGuard()),
+                protectedGuards = listOf(BearerGuard(pairing)),
+            )
     }
 }
