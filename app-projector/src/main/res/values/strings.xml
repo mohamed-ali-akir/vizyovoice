@@ -1,4 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">VizyoHub</string>
+    <string name="notification_channel">Assistant vocal</string>
+    <string name="notification_title">VizyoHub est actif</string>
+    <string name="notification_text">En écoute sur %1$s</string>
+    <string name="home_title">VizyoVoice</string>
+    <string name="home_subtitle">Parlez à votre téléphone, le projecteur s\'occupe du reste.</string>
+    <string name="home_address">Adresse du projecteur : %1$s</string>
+    <string name="home_no_network">Pas de réseau Wi-Fi</string>
+    <string name="home_ai_online">IA locale connectée</string>
+    <string name="home_ai_offline">IA hors ligne : mode règles</string>
+    <string name="home_last_feedback">Dernière action : %1$s</string>
+    <string name="home_overlay_missing">Overlay non autorisé : adb shell appops set dev.vizyovoice.hub SYSTEM_ALERT_WINDOW allow</string>
+    <string name="home_pair">Appairer un téléphone</string>
+    <string name="home_settings">Réglages de l\'IA</string>
+    <string name="pair_title">Code d\'appairage</string>
+    <string name="pair_hint">Saisissez ce code dans l\'appli VizyoRemote.</string>
+    <string name="pair_remaining">Valable encore %1$d s</string>
+    <string name="pair_expired">Code expiré.</string>
+    <string name="pair_new">Nouveau code</string>
+    <string name="back">Retour</string>
+    <string name="settings_title">Réglages de l\'IA locale</string>
+    <string name="settings_url">Adresse d\'Ollama</string>
+    <string name="settings_model">Modèle</string>
+    <string name="settings_test">Tester la connexion</string>
+    <string name="settings_save">Enregistrer</string>
+    <string name="settings_online">Ollama répond.</string>
+    <string name="settings_offline">Ollama ne répond pas.</string>
+    <string name="settings_saved">Réglages enregistrés, chargement du modèle…</string>
 </resources>

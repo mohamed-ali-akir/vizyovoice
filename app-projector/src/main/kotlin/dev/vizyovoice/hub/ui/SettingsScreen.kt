@@ -1,0 +1,95 @@
+package dev.vizyovoice.hub.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Button
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.OutlinedButton
+import androidx.tv.material3.Text
+import dev.vizyovoice.adapters.ollama.OllamaInterpreter
+import dev.vizyovoice.adapters.storage.HubSettings
+import dev.vizyovoice.adapters.storage.SettingsStore
+import dev.vizyovoice.hub.R
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/** Ollama URL and model, stored in DataStore; the interpreter reads them on every call. */
+@Composable
+internal fun SettingsScreen(
+    store: SettingsStore,
+    ollama: OllamaInterpreter,
+    onBack: () -> Unit,
+) {
+    var url by remember { mutableStateOf("") }
+    var model by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<Pair<Int, Color>?>(null) }
+    val scope = rememberCoroutineScope()
+    BackHandler(onBack = onBack)
+    LaunchedEffect(Unit) {
+        val current = store.settings.first()
+        url = current.ollamaUrl
+        model = current.model
+    }
+    val fieldColors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+
+    Column(
+        modifier = Modifier.fillMaxSize().background(HubColors.Background).padding(48.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineLarge, color = Color.White)
+        OutlinedTextField(
+            value = url,
+            onValueChange = { url = it.trim() },
+            label = { androidx.compose.material3.Text(stringResource(R.string.settings_url)) },
+            singleLine = true,
+            colors = fieldColors,
+            modifier = Modifier.width(560.dp),
+        )
+        OutlinedTextField(
+            value = model,
+            onValueChange = { model = it.trim() },
+            label = { androidx.compose.material3.Text(stringResource(R.string.settings_model)) },
+            singleLine = true,
+            colors = fieldColors,
+            modifier = Modifier.width(560.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Button(onClick = {
+                scope.launch {
+                    store.saveSettings(HubSettings(url, model))
+                    message = R.string.settings_saved to HubColors.Soft
+                    val ready = ollama.warmUp()
+                    message = if (ready) R.string.settings_online to HubColors.Ok else R.string.settings_offline to HubColors.Error
+                }
+            }) { Text(stringResource(R.string.settings_save)) }
+            OutlinedButton(onClick = {
+                scope.launch {
+                    store.saveSettings(HubSettings(url, model))
+                    message =
+                        if (ollama.isOnline()) R.string.settings_online to HubColors.Ok else R.string.settings_offline to HubColors.Error
+                }
+            }) { Text(stringResource(R.string.settings_test)) }
+            OutlinedButton(onClick = onBack) { Text(stringResource(R.string.back)) }
+        }
+        message?.let { (text, color) -> Text(stringResource(text), style = MaterialTheme.typography.titleMedium, color = color) }
+    }
+}

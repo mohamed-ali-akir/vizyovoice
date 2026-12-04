@@ -1,0 +1,97 @@
+package dev.vizyovoice.hub.di
+
+import dev.vizyovoice.adapters.android.AndroidAppLauncher
+import dev.vizyovoice.adapters.android.AndroidMedia
+import dev.vizyovoice.adapters.android.AndroidOverlay
+import dev.vizyovoice.adapters.android.AndroidVolume
+import dev.vizyovoice.adapters.android.UnavailableSleepTimer
+import dev.vizyovoice.adapters.http.HttpDependencies
+import dev.vizyovoice.adapters.http.HttpSecurity
+import dev.vizyovoice.adapters.http.VizyoHttpServer
+import dev.vizyovoice.adapters.ollama.OllamaConfig
+import dev.vizyovoice.adapters.ollama.OllamaInterpreter
+import dev.vizyovoice.adapters.rules.RulesInterpreter
+import dev.vizyovoice.adapters.storage.DataStoreStorage
+import dev.vizyovoice.adapters.storage.SettingsStore
+import dev.vizyovoice.domain.port.inbound.ExecuteCommand
+import dev.vizyovoice.domain.port.inbound.GetStatus
+import dev.vizyovoice.domain.port.inbound.HandleUtterance
+import dev.vizyovoice.domain.port.inbound.ManageMacros
+import dev.vizyovoice.domain.port.inbound.ObserveFeedback
+import dev.vizyovoice.domain.port.inbound.PairDevice
+import dev.vizyovoice.domain.port.outbound.AppLauncherPort
+import dev.vizyovoice.domain.port.outbound.Clock
+import dev.vizyovoice.domain.port.outbound.InterpreterPort
+import dev.vizyovoice.domain.port.outbound.MediaPort
+import dev.vizyovoice.domain.port.outbound.OverlayPort
+import dev.vizyovoice.domain.port.outbound.SecretGenerator
+import dev.vizyovoice.domain.port.outbound.StoragePort
+import dev.vizyovoice.domain.port.outbound.TimerPort
+import dev.vizyovoice.domain.port.outbound.VolumePort
+import dev.vizyovoice.domain.service.AvailableActionsProvider
+import dev.vizyovoice.domain.service.CommandExecutor
+import dev.vizyovoice.domain.service.CommandPipeline
+import dev.vizyovoice.domain.service.CommandValidator
+import dev.vizyovoice.domain.service.ExecuteCommandService
+import dev.vizyovoice.domain.service.FallbackInterpreter
+import dev.vizyovoice.domain.service.FeedbackHub
+import dev.vizyovoice.domain.service.GetStatusService
+import dev.vizyovoice.domain.service.HandleUtteranceService
+import dev.vizyovoice.domain.service.ManageMacrosService
+import dev.vizyovoice.domain.service.PairDeviceService
+import dev.vizyovoice.domain.service.SecureSecretGenerator
+import dev.vizyovoice.hub.service.MdnsAdvertiser
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.dsl.bind
+import org.koin.core.module.dsl.singleOf
+import org.koin.dsl.module
+import java.io.File
+
+private object SystemClock : Clock {
+    override fun nowMillis(): Long = System.currentTimeMillis()
+}
+
+/** Composition root of the projector app: the only place that knows every adapter. */
+fun hubModule(version: String) =
+    module {
+        single { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
+
+        // Outbound adapters
+        single { DataStoreStorage.create(File(androidContext().filesDir, "vizyo.preferences_pb"), get()) }
+        single<StoragePort> { get<DataStoreStorage>() }
+        single<SettingsStore> { get<DataStoreStorage>() }
+        single<VolumePort> { AndroidVolume(androidContext()) }
+        single<AppLauncherPort> { AndroidAppLauncher(androidContext()) }
+        single<MediaPort> { AndroidMedia(androidContext()) }
+        single<OverlayPort> { AndroidOverlay(androidContext()) }
+        single<TimerPort> { UnavailableSleepTimer() }
+        single<Clock> { SystemClock }
+        single<SecretGenerator> { SecureSecretGenerator() }
+        single {
+            val settings = get<SettingsStore>()
+            OllamaInterpreter.create { settings.settings.first().let { OllamaConfig(it.ollamaUrl, it.model) } }
+        }
+        // Chain of responsibility: local LLM first, French rules when it is offline or does not understand.
+        single<InterpreterPort> { FallbackInterpreter(primary = get<OllamaInterpreter>(), fallback = RulesInterpreter()) }
+
+        // Domain
+        singleOf(::CommandValidator)
+        singleOf(::CommandExecutor)
+        singleOf(::FeedbackHub) { bind<ObserveFeedback>() }
+        singleOf(::AvailableActionsProvider)
+        singleOf(::CommandPipeline)
+        singleOf(::HandleUtteranceService) { bind<HandleUtterance>() }
+        singleOf(::ExecuteCommandService) { bind<ExecuteCommand>() }
+        singleOf(::ManageMacrosService) { bind<ManageMacros>() }
+        singleOf(::PairDeviceService) { bind<PairDevice>() }
+        single<GetStatus> { GetStatusService(version, get(), get(), get()) }
+
+        // Inbound adapter
+        single { HttpDependencies(get(), get(), get(), get(), get(), pairDevice = get()) }
+        single { VizyoHttpServer(get(), HttpSecurity.standard(get())) }
+        single { MdnsAdvertiser(androidContext()) }
+    }
