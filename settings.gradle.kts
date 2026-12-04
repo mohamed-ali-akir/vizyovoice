@@ -25,6 +25,7 @@ include(
     ":adapters:out-llm-rules",
     ":adapters:out-android",
     ":adapters:out-storage",
+    ":adapters:out-youtube",
     ":app-projector",
     ":app-remote",
     ":eval",
