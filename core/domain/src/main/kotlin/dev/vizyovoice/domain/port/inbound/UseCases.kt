@@ -6,6 +6,7 @@ import dev.vizyovoice.domain.model.Feedback
 import dev.vizyovoice.domain.model.HubStatus
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.PairingChallenge
+import dev.vizyovoice.domain.model.PairingState
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -28,10 +29,13 @@ interface ManageMacros {
 }
 
 interface PairDevice {
-    /** PIN currently on screen, or null. */
-    val challenge: StateFlow<PairingChallenge?>
+    /** PIN on screen, or how the last one ended (paired or burned), so the UI can tell them apart. */
+    val state: StateFlow<PairingState>
 
     suspend fun startPairing(): PairingChallenge
+
+    /** Withdraws the PIN on screen (the pairing screen was left). Non-suspending: called from UI disposal. */
+    fun cancelPairing()
 
     /** @return the bearer token (only time it is ever available in clear). */
     suspend fun pair(

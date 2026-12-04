@@ -48,7 +48,7 @@ Format : contexte → décision → conséquences.
 ## ADR-007 — Appairage : démarrage réservé au projecteur, PIN brûlé après 5 erreurs
 
 - **Contexte** : un PIN à 6 chiffres résiste mal à la force brute si un client peut générer des PIN à volonté.
-- **Décision** : `startPairing()` n'est appelé que par l'UI du projecteur (aucune route HTTP). Cinq PIN faux détruisent le défi ; PIN à usage unique, valable 2 min ; comparaison en temps constant ; seul le SHA-256 du jeton (256 bits) est stocké. L'UI masque le PIN passé `expiresAtMillis`.
+- **Décision** : `startPairing()` n'est appelé que par l'UI du projecteur (aucune route HTTP). Cinq PIN faux détruisent le défi ; PIN à usage unique, valable 2 min ; comparaison en temps constant ; seul le SHA-256 du jeton (256 bits) est stocké. L'UI masque le PIN passé `expiresAtMillis`. Quitter l'écran d'appairage annule le PIN (`cancelPairing`) ; l'état `PairingState` distingue un appairage réussi (retour à l'accueil) d'un PIN brûlé (« Trop d'essais, code annulé »).
 - **Conséquences** : un attaquant a au plus 5 essais par code affiché volontairement par l'utilisateur.
 
 ## ADR-008 — Pannes d'infrastructure converties en valeurs dans le domaine
