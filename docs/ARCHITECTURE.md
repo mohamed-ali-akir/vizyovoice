@@ -1,0 +1,126 @@
+# Architecture
+
+VizyoVoice suit une architecture hexagonale (ports et adaptateurs). Le domaine est au centre, en Kotlin/JVM pur. Il ne connaît ni Android, ni Ktor, ni Ollama. Tout le reste dépend de lui, jamais l'inverse. Un test Konsist (`core/domain/src/test/.../ArchitectureTest.kt`) fait échouer le build si le domaine importe `android.*`, `androidx.*`, `io.ktor.*`, `org.koin.*` ou un adaptateur.
+
+```mermaid
+flowchart LR
+    subgraph Phone["Téléphone : VizyoRemote"]
+        Mic[SpeechRecognizer fr-FR] --> Client[Client Ktor OkHttp]
+        Buttons[Boutons rapides] --> Client
+    end
+
+    subgraph Hub["Projecteur : VizyoHub"]
+        HTTP["in-http<br/>Ktor CIO :8765<br/>gardes IP / débit / Bearer"]
+        subgraph Domain[":core:domain"]
+            UC["Cas d'usage<br/>HandleUtterance, ExecuteCommand,<br/>ManageMacros, PairDevice, GetStatus"]
+            Val[CommandValidator]
+            Exe[CommandExecutor]
+            UC --> Val --> Exe
+        end
+        Ollama["out-llm-ollama"]
+        Rules["out-llm-rules"]
+        Android["out-android<br/>volume, applis, médias,<br/>overlay, minuteur"]
+        Store["out-storage<br/>DataStore"]
+        HTTP --> UC
+        UC -. InterpreterPort .-> Ollama
+        UC -. InterpreterPort .-> Rules
+        Exe -. ports matériels .-> Android
+        UC -. StoragePort .-> Store
+    end
+
+    PC[("Ollama sur le PC<br/>qwen3.5:4b")]
+    Client -- "REST + WebSocket" --> HTTP
+    Ollama -- "/api/chat + tools" --> PC
+```
+
+## Modules
+
+| Module | Type | Rôle | Dépend de |
+|---|---|---|---|
+| `:core:domain` | Kotlin/JVM | Modèles (`Command`, `KnownApp`, `Feedback`…), erreurs métier, ports, cas d'usage, validation | rien (coroutines seulement) |
+| `:core:contracts` | Kotlin/JVM | DTO partagés téléphone ↔ projecteur, routes, `Json` | rien |
+| `:adapters:in-http` | Kotlin/JVM | Serveur Ktor CIO : REST, WebSocket, sécurité, mapping DTO ↔ domaine | domain, contracts |
+| `:adapters:out-llm-ollama` | Kotlin/JVM | `InterpreterPort` par tool calling sur `/api/chat` | domain |
+| `:adapters:out-llm-rules` | Kotlin/JVM | `InterpreterPort` à règles en français (repli hors ligne) | domain |
+| `:adapters:out-storage` | Kotlin/JVM | `StoragePort` et réglages sur DataStore Preferences | domain |
+| `:adapters:out-android` | Android library | Volume, lancement d'applis, médias, overlay, minuteur de veille | domain |
+| `:app-projector` | Android app (minSdk 30) | VizyoHub : composition Koin, service foreground, UI Compose TV | domain + tous les adaptateurs |
+| `:app-remote` | Android app (minSdk 26) | VizyoRemote : micro, boutons, macros, appairage | contracts seulement |
+| `:eval` | Kotlin/JVM | Mesure la précision des interpréteurs sur `eval/utterances.csv` | domain, rules, ollama |
+
+## Ports
+
+**Entrants** (appelés par `in-http` et l'UI du projecteur) : `HandleUtterance`, `ExecuteCommand`, `ManageMacros`, `PairDevice`, `GetStatus`, `ObserveFeedback`.
+
+**Sortants** (implémentés par les adaptateurs) :
+
+| Port | Adaptateur |
+|---|---|
+| `InterpreterPort` | `OllamaInterpreter`, `RulesInterpreter`, chaînés par `FallbackInterpreter` |
+| `VolumePort` | `AndroidVolume` (`AudioManager`, `STREAM_MUSIC`) |
+| `AppLauncherPort` | `AndroidAppLauncher` (`getLaunchIntentForPackage`, recherche YouTube par URL) |
+| `MediaPort` | `AndroidMedia` (`dispatchMediaKeyEvent`) |
+| `OverlayPort` | `AndroidOverlay` (`TYPE_APPLICATION_OVERLAY`, repli sur un Toast) |
+| `TimerPort` | `AccessibilitySleepTimer` (`GLOBAL_ACTION_LOCK_SCREEN`) |
+| `StoragePort` | `DataStoreStorage` |
+| `Clock`, `SecretGenerator` | horloge système, `SecureRandom` |
+
+Les noms de paquets Android (`com.google.android.youtube.tv`…) vivent uniquement dans `out-android/KnownPackages.kt`.
+
+## Flux d'une phrase, de bout en bout
+
+```mermaid
+sequenceDiagram
+    actor U as Utilisateur
+    participant R as VizyoRemote
+    participant H as in-http
+    participant D as HandleUtterance
+    participant O as Ollama (PC)
+    participant L as Règles
+    participant A as out-android
+
+    U->>R: « mets le son à 30 et lance YouTube »
+    R->>H: POST /v1/utterances {text} + Bearer
+    H->>H: IP privée ? débit ≤ 10/s ? jeton valide ?
+    H->>D: handle(text)
+    D->>O: /api/chat + tools (timeout 2,5 s)
+    alt Ollama répond avec des tool calls valides
+        O-->>D: set_volume(30), launch_app(YOUTUBE)
+    else hors ligne, timeout, JSON invalide, outil inconnu
+        D->>L: interpret(text)
+        L-->>D: commandes (offline = true)
+    end
+    D->>D: CommandValidator : bornes, liste blanche, ≤ 5 commandes
+    D->>A: exécution dans l'ordre (mutex)
+    A-->>D: résultat de chaque commande
+    D-->>H: Feedback « Volume 30 %, YouTube lancé »
+    H-->>R: 200 FeedbackDto
+    D--)R: même Feedback sur WebSocket /v1/events
+    D--)A: overlay sur l'écran projeté
+```
+
+Points clés :
+
+1. **L'IA choisit, le domaine décide.** Ollama ne voit qu'une liste fermée d'outils, limitée aux applis installées et aux macros existantes. Sa réponse est convertie en `Command`, puis validée comme n'importe quelle autre entrée. Aucun texte de l'IA n'est exécuté.
+2. **Tout ou rien.** Une seule commande invalide rejette toute la phrase, avec un message en français (`DomainError`). Le contenu des macros est validé avant la première action.
+3. **Pas d'exception métier.** Les erreurs sont des valeurs (`Outcome`, `DomainError`). Les pannes d'infrastructure sont converties par `safely` (ADR-008).
+4. **Exécution en série.** Un `Mutex` empêche deux phrases simultanées d'entrelacer leurs lectures et écritures du volume.
+
+## Sécurité (in-http)
+
+Ordre des gardes sur chaque requête : réseau privé → limite de débit → jeton Bearer (sauf `/v1/pair`).
+
+- **Réseau** : seules les adresses de boucle locale et les plages privées IPv4 et IPv6 sont acceptées. L'adresse vient de la socket, jamais d'un en-tête `X-Forwarded-For`.
+- **Débit** : fenêtre glissante de 10 requêtes par seconde et par adresse ; au-delà, réponse 429 avec `Retry-After`.
+- **Appairage** : le PIN est généré seulement depuis l'écran du projecteur. Il compte 6 chiffres, vaut 2 minutes, sert une seule fois et est détruit après 5 erreurs (ADR-007). Le téléphone reçoit un jeton aléatoire de 256 bits. Le projecteur n'en garde que le SHA-256 et compare en temps constant.
+- **Journaux** : le jeton n'apparaît dans aucun log ni aucune réponse. Un test le vérifie sur stdout, stderr et les corps HTTP.
+
+## Cycle de vie sur le projecteur
+
+`BootReceiver` (`BOOT_COMPLETED`) ou l'ouverture de l'appli démarre `HubService`, un service foreground. Le service lance alors, dans l'ordre :
+
+1. le serveur Ktor sur `0.0.0.0:8765` ;
+2. l'annonce mDNS `_vizyo._tcp` ;
+3. le préchargement du modèle Ollama (`keep_alive` 30 min).
+
+Le premier appel ne paie donc pas les 8 s de chargement.
