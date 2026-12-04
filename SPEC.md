@@ -115,6 +115,114 @@ reconnaissance vocale côté projecteur, API payantes, iOS.
 - Effort conseillé : medium
 - [x] Fait
 
+## Vague 2 — ajouts gratuits du top 30 (lancée le 4 décembre 2026)
+
+Source : `reports/Top 30 ajouts projecteur et homelab.md`. Demande : « fait tout du plus important au moins important, rank les en fonction du meilleur ratio des notes ; gratuit et faisable par toi seul ».
+
+### Classement par ratio
+
+Ratio = (impact + qualité de vie + waouh) ÷ effort, avec l'effort noté très faible = 1, faible = 2, faible à moyen = 2,5, moyen = 3, élevé = 4. À ratio égal, une dépendance passe avant ce qui en a besoin.
+
+| Ordre | N° | Ajout | Notes | Effort | Ratio | Jalon |
+|---|---|---|---|---|---|---|
+| 1 | 1 | ADB réseau : alerte, coupure automatique, coupure à la voix | 5+3+1 | 1 | 9,0 | J10 |
+| 2 | 2 | Horaires de prière à la voix (Mawaqit, mosquée Essalam de Chalon) | 5+5+5 | 2 | 7,5 | J11 |
+| 3 | 11 | Chaînes françaises gratuites lancées à la voix | 4+5+3 | 2 | 6,0 | J12 |
+| 4 | 18 | Mode Ramadan (iftar, suhoor, nuit) | 3+4+5 | 2 | 6,0 | J11 |
+| 5 | 14 | Télécommande « Papa » | 3+5+3 | 2 | 5,5 | J12 |
+| 6 | 6 | « Envoie sur la télé » (photo ou message) | 4+4+5 | 2,5 | 5,2 | J13 |
+| 7 | 19 | Routines à heure fixe et rappels | 3+4+3 | 2 | 5,0 | J13 |
+| 8 | 5 | Réponses parlées (Piper sur le PC) et annonces | 4+4+5 | 3 | 4,3 | J13 |
+| 9 | 8 | Rappel de prière : pause, annonce, reprise | 4+4+5 | 3 | 4,3 | J14 |
+| 10 | 9 | « Récite Yassine » : arabe + traduction Hamidullah | 4+4+5 | 3 | 4,3 | J14 |
+| 11 | 7 | Sélecteur de vidéos numéroté | 4+5+4 | 3 | 4,3 | J15 |
+| 12 | 13 | Écran d'accueil (heure, dates, prochaine prière, météo, verset) | 3+4+5 | 3 | 4,0 | J15 |
+| 13 | 25 | Questions générales au LLM avec garde-fous | 2+3+4 | 2,5 | 3,6 | J16 |
+| 14 | 20 | Allègement réversible et sauvegarde de l'état du projecteur | 3+3+1 | 2 | 3,5 | J16 |
+| 15 | 17 | Navigation par l'accessibilité (flèches, clic sur un texte) | 4+4+4 | 4 | 3,0 | J17 |
+| 16 | 23 | Jellyfin sur le PC et sur le projecteur | 3+3+3 | 3 | 3,0 | J17 |
+| 17 | 24 | Mode enfant (chaînes autorisées, temps d'écran) | 3+4+2 | 3 | 3,0 | J17 |
+
+### Écartés (payants, physiques ou impossibles seul)
+
+| N° | Ajout | Raison |
+|---|---|---|
+| 3, 4 | Rideaux, placement et trapèze | Achat ou geste physique dans la pièce |
+| 10, 15, 16, 26, 30 | Barre de son, boîtier Google TV, émetteur IR, souris, webcam | Achats |
+| 12, 21 | Immich et sa sauvegarde 3-2-1 | La sauvegarde (obligatoire avec Immich) demande un disque à acheter ; les photos sont à fournir par l'utilisateur |
+| 22 | Micro mains libres « Hé Vizyo » | Demande un appareil dédié et l'entraînement d'un mot d'éveil sur Colab |
+| 27 | Lanceur familial | La validation passe par la touche Accueil de la télécommande IR : impossible à tester seul, et un échec prive les parents de l'accueil |
+| 28 | Home Assistant | Aucun appareil à piloter dans la maison : rien à apporter tant qu'il n'y a ni prise ni lumière connectée |
+| 29 | AdGuard Home et Tailscale | AdGuard demande de changer le DNS de la box (réseau de toute la famille) ; Tailscale demande un compte à créer par l'utilisateur |
+
+### J9 — Socle de la vague 2
+- Livrable : ce plan, `.claude/progress.md`, vérification de départ au vert.
+- Critères vérifiables : `./gradlew check assembleDebug` renvoie 0 avant tout changement.
+- Commande de vérification : `./gradlew check assembleDebug`
+- Dépend de : J8
+- Effort conseillé : medium
+- [ ] Fait
+
+### J10 — ADB réseau sous contrôle (n°1)
+- Livrable : VizyoHub surveille `adb_enabled` ; bandeau d'alerte à l'écran tant que l'ADB est ouvert ; coupure automatique après 30 min (réglable) si la permission `WRITE_SECURE_SETTINGS` est accordée ; commande vocale « coupe le débogage » ; état ADB dans `/v1/status`.
+- Critères vérifiables : tests du domaine (délai, coupure, refus sans permission) ; sur l'appareil, l'alerte s'affiche et `settings get global adb_enabled` passe à 0 après le délai.
+- Commande de vérification : `./gradlew check assembleDebug`
+- Dépend de : J9
+- Effort conseillé : high (sécurité, et la coupure retire l'accès ADB)
+- [ ] Fait
+
+### J11 — Prières et Ramadan (n°2, n°18)
+- Livrable : adaptateur Mawaqit (calendrier annuel de la mosquée, mis en cache, réglable par son identifiant) ; règles « c'est quand le Maghrib », « prochaine prière », « horaires de prière », « c'est quand l'iftar » ; date hégirienne (Umm al-Qura, ajustement Mawaqit) ; mode Ramadan automatique (compte à rebours de l'iftar, suhoor, nuit n).
+- Critères vérifiables : tests sur une page Mawaqit enregistrée ; réponse en moins de 0,5 s sur l'appareil, PC éteint compris ; horaires identiques à la page Mawaqit du jour.
+- Commande de vérification : `./gradlew check assembleDebug`
+- Dépend de : J9
+- Effort conseillé : high (fuseau horaire, cache, changement d'heure)
+- [ ] Fait
+
+### J12 — Chaînes et télécommande « Papa » (n°11, n°14)
+- Livrable : applis de chaînes gratuites reconnues à la voix (Arte, Pluto TV, Molotov, france.tv, Kodi Arte +7 quand c'est installable) ; mode « Papa » dans VizyoRemote : six gros boutons et un gros micro.
+- Critères vérifiables : tests des règles et des paquets ; capture de l'écran « Papa ».
+- Dépend de : J11 (bouton Prière)
+- Effort conseillé : medium
+- [ ] Fait
+
+### J13 — Envoi vers l'écran, voix et routines (n°6, n°19, n°5)
+- Livrable : `POST /v1/display` (photo ou message, nom de l'expéditeur) et partage depuis VizyoRemote ; serveur de voix Piper sur le PC (tâche planifiée) et lecture sur le projecteur, bulle conservée ; « dis à tout le monde que… » ; routines à heure fixe (macros planifiées, rappels parlés).
+- Critères vérifiables : photo affichée en plein écran par `curl` ; phrase parlée sur le projecteur ; routine déclenchée à l'heure.
+- Dépend de : J11
+- Effort conseillé : high (nouvelle surface HTTP, envoi de fichiers)
+- [ ] Fait
+
+### J14 — Rappel de prière et Coran (n°8, n°9)
+- Livrable : à l'heure de chaque prière, pause de la vidéo, nom de la prière en plein écran, annonce parlée (sans aucun son musical), reprise à la voix ; réglage par prière, Fajr discret ; « récite la sourate Yassine » : audio verset par verset, texte arabe et traduction Hamidullah.
+- Dépend de : J11, J13
+- Effort conseillé : medium
+- [ ] Fait
+
+### J15 — Sélecteur de vidéos et écran d'accueil (n°7, n°13)
+- Livrable : « montre la chaîne de… », « cherche… », grille numérotée, « mets la 5 », « trie par popularité », « page suivante » ; écran d'accueil : heure, dates grégorienne et hégirienne, prochaine prière, météo Open-Meteo, verset du jour.
+- Dépend de : J11
+- Effort conseillé : medium
+- [ ] Fait
+
+### J16 — Questions au LLM et allègement (n°25, n°20)
+- Livrable : réponse courte en français aux questions hors commande, avec refus des faits changeants ; sauvegarde de l'état du projecteur (`docs/projector-state/`) ; désactivation réversible de YouTube TV et WPS Office.
+- Dépend de : J13 (réponse parlée)
+- Effort conseillé : medium
+- [ ] Fait
+
+### J17 — Accessibilité, Jellyfin, mode enfant (n°17, n°23, n°24)
+- Livrable : « flèche bas », « valide », « clique sur Profil » dans n'importe quelle appli ; Jellyfin serveur + client installés et lancés à la voix ; mode enfant (chaînes autorisées, minutes par jour, avertissement puis veille).
+- Dépend de : J15
+- Effort conseillé : high (accessibilité, permissions)
+- [ ] Fait
+
+### Décisions de la vague 2
+- Horaires de prière : Mawaqit, comme le demande l'utilisateur, par la page publique de la mosquée (l'API Mawaqit exige une authentification : HTTP 401). Mosquée par défaut : Essalam de Chalon-sur-Saône (`m-essalam-cs`), seule mosquée de Chalon trouvée sur Mawaqit. Réglable.
+- Pas de `.claude/` (hooks, relecteur) : refus de l'utilisateur maintenu de la vague 1 ; la relecture passe par un agent neuf lancé à la main.
+- Voix : Piper sur le PC (choix de l'utilisateur) ; le projecteur n'a aucun moteur de synthèse vocale.
+- Droits : l'utilisateur accorde tous les droits sur le projecteur et le PC (coupure de l'ADB, désactivations réversibles, Jellyfin, tâche planifiée).
+
 ## Décisions prises (et pourquoi)
 
 Détail au format ADR dans `docs/DECISIONS.md`. Résumé :
