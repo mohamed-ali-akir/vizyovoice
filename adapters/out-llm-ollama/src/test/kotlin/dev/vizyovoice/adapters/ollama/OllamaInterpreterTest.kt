@@ -201,6 +201,18 @@ class OllamaInterpreterTest {
         }
 
     @Test
+    fun `warm-up loads the configured model with keep-alive`(): Unit =
+        runBlocking {
+            interpreter { request ->
+                request.url.encodedPath shouldBe "/api/generate"
+                json("""{"model":"qwen2.5:3b","done":true}""")
+            }.warmUp() shouldBe true
+            requests.last() shouldContain "\"keep_alive\":\"30m\""
+            requests.last() shouldContain "\"model\":\"qwen2.5:3b\""
+            interpreter { throw IOException("down") }.warmUp() shouldBe false
+        }
+
+    @Test
     fun `system prompt lists apps and macros`() {
         OllamaInterpreter.systemPrompt(AvailableActions(emptySet(), emptySet())) shouldContain
             "Applications installées : aucune. Macros : aucune."

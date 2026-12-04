@@ -72,6 +72,35 @@ class OllamaInterpreter(
             false
         }
 
+    /**
+     * Loads the model into memory (first load takes several seconds, far above the 2.5 s budget), then keeps
+     * it loaded for [KEEP_ALIVE]. Called when the hub starts and when the settings change.
+     */
+    suspend fun warmUp(): Boolean =
+        try {
+            withTimeout(WARM_UP_TIMEOUT_MILLIS) {
+                val config = config()
+                client
+                    .post("${config.baseUrl.trimEnd('/')}/api/generate") {
+                        contentType(ContentType.Application.Json)
+                        setBody(
+                            json.encodeToString(
+                                JsonObject.serializer(),
+                                buildJsonObject {
+                                    put("model", config.model)
+                                    put("keep_alive", KEEP_ALIVE)
+                                },
+                            ),
+                        )
+                    }.status
+                    .isSuccess()
+            }
+        } catch (_: TimeoutCancellationException) {
+            false
+        } catch (_: IOException) {
+            false
+        }
+
     private suspend fun ask(
         config: OllamaConfig,
         text: String,
@@ -140,6 +169,7 @@ class OllamaInterpreter(
     companion object {
         const val DEFAULT_TIMEOUT_MILLIS = 2_500L
         private const val PROBE_TIMEOUT_MILLIS = 1_000L
+        private const val WARM_UP_TIMEOUT_MILLIS = 60_000L
         private const val KEEP_ALIVE = "30m"
         const val SYSTEM_PROMPT =
             "Tu pilotes un vidéoprojecteur. Utilise uniquement les outils fournis. " +
