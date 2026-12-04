@@ -3,8 +3,10 @@ package dev.vizyovoice.adapters.http
 import dev.vizyovoice.contracts.Api
 import dev.vizyovoice.contracts.ErrorDto
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
@@ -28,6 +30,25 @@ class SecurityExtensionTest {
             blocked.status shouldBe HttpStatusCode.Unauthorized
             blocked.body<ErrorDto>().code shouldBe "unauthorized"
             client.get("/v1/ping").status shouldBe HttpStatusCode.OK
+        }
+
+    @Test
+    fun `an unexpected error is a 500 that leaks nothing, not a 400`() =
+        testApplication {
+            val deps = FakeUseCases().dependencies()
+            val failing =
+                HttpDependencies(deps.handleUtterance, deps.executeCommand, deps.manageMacros, deps.getStatus, deps.observeFeedback) {
+                    get("/v1/iae") { throw IllegalArgumentException("internal detail") }
+                    get("/v1/ise") { error("internal detail") }
+                }
+            application { vizyoModule(failing) }
+            val client = jsonClient()
+            listOf("/v1/iae", "/v1/ise").forEach { path ->
+                val response = client.get(path)
+                response.status shouldBe HttpStatusCode.InternalServerError
+                response.body<ErrorDto>().code shouldBe "internal_error"
+                response.bodyAsText() shouldNotContain "internal detail"
+            }
         }
 
     @Test

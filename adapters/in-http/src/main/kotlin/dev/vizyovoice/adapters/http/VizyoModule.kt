@@ -18,10 +18,13 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.install
+import io.ktor.server.application.log
 import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.ContentTransformationException
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.httpMethod
+import io.ktor.server.request.path
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -40,6 +43,7 @@ import kotlinx.serialization.SerializationException
 import kotlin.time.Duration.Companion.seconds
 
 private val BAD_REQUEST = ErrorDto("bad_request", "Requête invalide.")
+private val INTERNAL_ERROR = ErrorDto("internal_error", "Erreur interne du projecteur.")
 
 fun Application.vizyoModule(
     deps: HttpDependencies,
@@ -55,7 +59,12 @@ fun Application.vizyoModule(
         exception<BadRequestException> { call, _ -> call.respond(HttpStatusCode.BadRequest, BAD_REQUEST) }
         exception<ContentTransformationException> { call, _ -> call.respond(HttpStatusCode.BadRequest, BAD_REQUEST) }
         exception<SerializationException> { call, _ -> call.respond(HttpStatusCode.BadRequest, BAD_REQUEST) }
-        exception<IllegalArgumentException> { call, _ -> call.respond(HttpStatusCode.BadRequest, BAD_REQUEST) }
+        // Anything else is our bug, not the client's: 500, logged with the method and path only (never headers,
+        // which carry the bearer token), and no detail in the body.
+        exception<Throwable> { call, cause ->
+            call.application.log.error("Unhandled error on ${call.request.httpMethod.value} ${call.request.path()}", cause)
+            call.respond(HttpStatusCode.InternalServerError, INTERNAL_ERROR)
+        }
     }
     // Public guards (network, rate limit) run on every call, unknown paths included, before routing:
     // a public client gets 403, never a 404 that would reveal which routes exist.
