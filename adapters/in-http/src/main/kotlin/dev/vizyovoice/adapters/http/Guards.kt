@@ -3,9 +3,12 @@ package dev.vizyovoice.adapters.http
 import dev.vizyovoice.contracts.ErrorDto
 import dev.vizyovoice.domain.port.inbound.PairDevice
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.plugins.origin
+import io.ktor.server.request.contentLength
+import io.ktor.server.request.httpMethod
 import io.ktor.server.response.header
 import java.net.Inet4Address
 import java.net.Inet6Address
@@ -80,6 +83,30 @@ class RateLimitGuard(
         const val DEFAULT_MAX = 10
         const val WINDOW_MILLIS = 1_000L
         const val MAX_CLIENTS = 256
+    }
+}
+
+/**
+ * Refuses bodies over [maxBytes] before anything reads them: the projector has 1 GB of RAM, and the JSON
+ * deserializer would buffer a 300 MB pairing request whole. A POST, PUT or PATCH without Content-Length
+ * (chunked body) is refused too, since its size cannot be checked up front; an empty body sends `Content-Length: 0`.
+ */
+class BodySizeGuard(
+    private val maxBytes: Long = DEFAULT_MAX_BYTES,
+) : RequestGuard {
+    override suspend fun check(call: ApplicationCall): GuardResult {
+        val length = call.request.contentLength()
+        val tooLarge = if (length != null) length > maxBytes else call.request.httpMethod in METHODS_WITH_BODY
+        return if (tooLarge) {
+            GuardResult.Rejected(HttpStatusCode.PayloadTooLarge, ErrorDto("payload_too_large", "Requête trop volumineuse."))
+        } else {
+            GuardResult.Allowed
+        }
+    }
+
+    companion object {
+        const val DEFAULT_MAX_BYTES = 16L * 1024
+        private val METHODS_WITH_BODY = setOf(HttpMethod.Post, HttpMethod.Put, HttpMethod.Patch)
     }
 }
 

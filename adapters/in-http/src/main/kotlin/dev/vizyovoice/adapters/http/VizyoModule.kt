@@ -46,7 +46,11 @@ fun Application.vizyoModule(
     security: HttpSecurity = HttpSecurity.NONE,
 ) {
     install(ContentNegotiation) { json(Api.json) }
-    install(WebSockets) { pingPeriod = PING_SECONDS.seconds }
+    install(WebSockets) {
+        pingPeriod = PING_SECONDS.seconds
+        // Clients never need to send large frames: cap what a frame may make the hub buffer.
+        maxFrameSize = MAX_FRAME_BYTES
+    }
     install(StatusPages) {
         exception<BadRequestException> { call, _ -> call.respond(HttpStatusCode.BadRequest, BAD_REQUEST) }
         exception<ContentTransformationException> { call, _ -> call.respond(HttpStatusCode.BadRequest, BAD_REQUEST) }
@@ -180,3 +184,4 @@ private suspend fun runGuards(
 }
 
 private const val PING_SECONDS = 15
+private const val MAX_FRAME_BYTES = 64L * 1024

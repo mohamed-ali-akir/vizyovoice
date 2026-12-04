@@ -25,9 +25,12 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
 import io.ktor.http.contentType
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.writeStringUtf8
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -183,6 +186,37 @@ class SecurityTest {
             // Unknown routes too: a public client must not learn which paths exist.
             client.get("/inconnu").status shouldBe HttpStatusCode.Forbidden
             client.post("/v1/inconnu").status shouldBe HttpStatusCode.Forbidden
+        }
+
+    @Test
+    fun `oversized or unbounded bodies are refused with 413 before authentication`() =
+        secured {
+            val client = jsonClient()
+            val huge = """{"pin":"123456","deviceName":"${"x".repeat(17 * 1024)}"}"""
+            listOf(Api.PAIR, Api.UTTERANCES).forEach { route ->
+                val response =
+                    client.post(route) {
+                        contentType(ContentType.Application.Json)
+                        setBody(huge)
+                    }
+                response.status shouldBe HttpStatusCode.PayloadTooLarge
+                response.body<ErrorDto>().code shouldBe "payload_too_large"
+            }
+            val chunked =
+                client.post(Api.PAIR) {
+                    setBody(
+                        object : OutgoingContent.WriteChannelContent() {
+                            override val contentType = ContentType.Application.Json
+
+                            override suspend fun writeTo(channel: ByteWriteChannel) {
+                                channel.writeStringUtf8("""{"pin":"123456","deviceName":"x"}""")
+                            }
+                        },
+                    )
+                }
+            chunked.status shouldBe HttpStatusCode.PayloadTooLarge
+            // A small body still goes through to the use case.
+            client.pair("000000").status shouldBe HttpStatusCode.Conflict
         }
 
     @Test
