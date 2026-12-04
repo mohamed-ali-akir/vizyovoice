@@ -48,7 +48,7 @@ class DataStoreStorageTest {
         )
 
     @Test
-    fun `macros round-trip, replace by name and delete`() =
+    fun `macros round-trip, replace by name and delete`(): Unit =
         runBlocking {
             val storage = open()
             storage.macros().shouldBeEmpty()
@@ -70,7 +70,7 @@ class DataStoreStorageTest {
     }
 
     @Test
-    fun `paired devices are appended`() =
+    fun `paired devices are appended`(): Unit =
         runBlocking {
             val storage = open()
             storage.savePairedDevice(PairedDevice("Pixel", "h1", 1))
@@ -79,7 +79,7 @@ class DataStoreStorageTest {
         }
 
     @Test
-    fun `settings have defaults and can be changed`() =
+    fun `settings have defaults and can be changed`(): Unit =
         runBlocking {
             val storage = open()
             storage.settings.first() shouldBe HubSettings()
