@@ -1,0 +1,54 @@
+utterance;expected
+# Simple phrasings (35)
+mets le son à 40;set_volume:40
+volume 25;set_volume:25
+monte le son;adjust_volume:+10
+baisse le volume;adjust_volume:-10
+plus fort;adjust_volume:+10
+un peu moins fort;adjust_volume:-10
+beaucoup plus fort;adjust_volume:+20
+coupe le son;set_volume:0
+Lance YouTube;launch_app:YOUTUBE
+ouvre netflix;launch_app:NETFLIX
+démarre kodi;launch_app:KODI
+lance smart tube;launch_app:SMARTTUBE
+cherche lofi hip hop sur youtube;search:YOUTUBE:lofi hip hop
+recherche recette de crêpes;search:YOUTUBE:recette de crêpes
+cherche stranger things sur netflix;search:NETFLIX:stranger things
+pause;media:PAUSE
+mets pause;media:PAUSE
+reprends la lecture;media:PLAY
+avance;media:SEEK_FWD
+reviens en arrière;media:SEEK_BACK
+éteins dans 30 minutes;sleep_timer:30
+mets en veille dans 1 heure;sleep_timer:60
+minuteur 45 minutes;sleep_timer:45
+mode film;run_macro:mode film
+je vais dormir;run_macro:je vais dormir
+mets le son à 30 et lance netflix;set_volume:30 | launch_app:NETFLIX
+Mets le son un peu plus fort et lance YouTube;adjust_volume:+10 | launch_app:YOUTUBE
+baisse le son et mets pause;adjust_volume:-10 | media:PAUSE
+ouvre youtube et cherche comptines pour enfants;launch_app:YOUTUBE | search:YOUTUBE:comptines pour enfants
+mets le volume à soixante;set_volume:60
+éteins dans une heure;sleep_timer:60
+pause s'il te plaît;media:PAUSE
+affiche bonne nuit;show_message:bonne nuit
+lance le mode film;run_macro:mode film
+son à 15 %;set_volume:15
+# Free or familiar phrasings the rules are expected to miss (10)
+j'entends rien;adjust_volume:+10
+mets-moi un peu de musique sur youtube;search:YOUTUBE:musique
+c'est trop fort;adjust_volume:-10
+je veux regarder un film sur netflix;launch_app:NETFLIX
+on se regarde des vidéos de chats;search:YOUTUBE:vidéos de chats
+arrête la télé dans une heure et demie;sleep_timer:90
+j'ai pas compris ce qu'il a dit;media:SEEK_BACK
+on reprend;media:PLAY
+c'est l'heure du film;run_macro:mode film
+monte un peu ça;adjust_volume:+10
+# Off-topic: nothing to do (5)
+quel temps fait-il demain;none
+raconte-moi une blague;none
+appelle maman;none
+quelle heure est-il;none
+commande une pizza;none
