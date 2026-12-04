@@ -88,6 +88,25 @@ class DataStoreStorageTest {
         }
 
     @Test
+    fun `a corrupted file is replaced by an empty one instead of bricking the hub`(): Unit =
+        runBlocking {
+            File(dir, "bad.preferences_pb").writeBytes(byteArrayOf(0x7f, 0x01, 0x02, 0x03, 0x04))
+            val storage = open("bad.preferences_pb")
+            storage.macros().shouldBeEmpty()
+            storage.settings.first() shouldBe HubSettings()
+            storage.saveMacro(film)
+            storage.macros() shouldContainExactly listOf(film)
+        }
+
+    @Test
+    fun `unreadable settings fall back to the defaults`(): Unit =
+        runBlocking {
+            // A directory in place of the file: every read fails with an I/O error.
+            File(dir, "dir.preferences_pb").mkdirs()
+            open("dir.preferences_pb").settings.first() shouldBe HubSettings()
+        }
+
+    @Test
     fun `unknown apps written by a future version drop the macro instead of crashing`() {
         StoredMacro("x", listOf(StoredCommand.LaunchApp("PLEX"))).toDomain() shouldBe null
         StoredCommand.Media("REWIND").toDomain() shouldBe null
