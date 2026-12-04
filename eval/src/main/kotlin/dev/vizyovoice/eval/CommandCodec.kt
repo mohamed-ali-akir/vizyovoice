@@ -1,0 +1,56 @@
+package dev.vizyovoice.eval
+
+import dev.vizyovoice.domain.model.Command
+import dev.vizyovoice.domain.model.KnownApp
+import dev.vizyovoice.domain.model.MediaAction
+
+/**
+ * Compact text form of commands used by `utterances.csv` and the report:
+ * `set_volume:40`, `adjust_volume:+10`, `launch_app:YOUTUBE`, `search:YOUTUBE:lofi hip hop`, `media:PAUSE`,
+ * `sleep_timer:30`, `show_message:Bonne nuit`, `run_macro:mode film`. A list is joined by ` | `; `none` is the empty list.
+ */
+object CommandCodec {
+    const val NONE = "none"
+    private const val LIST_SEPARATOR = " | "
+
+    fun parseList(text: String): List<Command> =
+        if (text.trim() == NONE) emptyList() else text.split(LIST_SEPARATOR).map { parse(it.trim()) }
+
+    fun formatList(commands: List<Command>): String =
+        if (commands.isEmpty()) NONE else commands.joinToString(LIST_SEPARATOR, transform = ::format)
+
+    fun parse(text: String): Command {
+        val kind = text.substringBefore(':')
+        val argument = text.substringAfter(':', missingDelimiterValue = "")
+        require(argument.isNotEmpty()) { "Missing argument in command '$text'" }
+        return when (kind) {
+            "set_volume" -> Command.SetVolume(argument.toInt())
+            "adjust_volume" -> Command.AdjustVolume(argument.toInt())
+            "launch_app" -> Command.LaunchApp(KnownApp.valueOf(argument))
+            "search" -> parseSearch(argument)
+            "media" -> Command.Media(MediaAction.valueOf(argument))
+            "sleep_timer" -> Command.SleepTimer(argument.toInt())
+            "show_message" -> Command.ShowMessage(argument)
+            "run_macro" -> Command.RunMacro(argument)
+            else -> throw IllegalArgumentException("Unknown command kind '$kind' in '$text'")
+        }
+    }
+
+    fun format(command: Command): String =
+        when (command) {
+            is Command.SetVolume -> "set_volume:${command.level}"
+            is Command.AdjustVolume -> "adjust_volume:${if (command.delta > 0) "+" else ""}${command.delta}"
+            is Command.LaunchApp -> "launch_app:${command.app.name}"
+            is Command.Search -> "search:${command.app.name}:${command.query}"
+            is Command.Media -> "media:${command.action.name}"
+            is Command.SleepTimer -> "sleep_timer:${command.minutes}"
+            is Command.ShowMessage -> "show_message:${command.text}"
+            is Command.RunMacro -> "run_macro:${command.name}"
+        }
+
+    private fun parseSearch(argument: String): Command.Search {
+        val query = argument.substringAfter(':', missingDelimiterValue = "")
+        require(query.isNotEmpty()) { "Missing query in search '$argument'" }
+        return Command.Search(KnownApp.valueOf(argument.substringBefore(':')), query)
+    }
+}
