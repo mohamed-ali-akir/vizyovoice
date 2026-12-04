@@ -15,7 +15,7 @@ Conçu pour un Metronic Vizyo (AOSP Android 11, 1 Go de RAM, télécommande D-pa
 - **Erreurs métier en valeurs** (`sealed class` + `Outcome`) : aucune exception métier, et chaque échec est expliqué en français.
 - **Sécurité réseau** : appairage par PIN, jeton de 256 bits, filtre d'IP privées, 10 requêtes/s par client, jeton jamais journalisé (testé).
 - **Testé sur l'appareil réel** : volume, lancement d'applis, overlay, minuteur de veille et démarrage au boot vérifiés sur le projecteur (voir [docs/DEVICE.md](docs/DEVICE.md)). Cela a permis de trouver et contourner un gestionnaire d'arrière-plan de la ROM qui bloquait le service sans aucun log.
-- **Qualité outillée** : 326 tests (JUnit 5, Kotest, MockK, Turbine, `testApplication`, `MockEngine`), couverture du domaine ≥ 80 % imposée par Kover, detekt, ktlint, CI GitHub Actions.
+- **Qualité outillée** : 346 tests (JUnit 5, Kotest, MockK, Turbine, `testApplication`, `MockEngine`), couverture du domaine imposée à 80 % minimum par Kover (98,8 % mesurés), detekt, ktlint, CI GitHub Actions.
 - **Choix mesurés** : un jeu de 50 phrases réelles compare les interpréteurs. Le modèle par défaut a été choisi sur ces chiffres (voir [Mesures](#mesures)).
 
 ## Architecture
