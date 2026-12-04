@@ -11,12 +11,12 @@ Conçu pour un Metronic Vizyo (AOSP Android 11, 1 Go de RAM, télécommande D-pa
 ## Points techniques
 
 - **Architecture hexagonale stricte** : domaine en Kotlin pur, entouré de six adaptateurs. Un test Konsist casse le build si le domaine importe Android, Ktor ou un adaptateur.
-- **Chaîne de responsabilité** pour l'interprétation : Ollama (tool calling, délai de 2,5 s), puis repli sur les règles.
+- **Chaîne de responsabilité** pour l'interprétation : les règles en français traitent d'abord les formulations fixes (exactes et instantanées), Ollama (tool calling, délai de 2,5 s) les phrases libres, avec repli sur les règles si le PC est éteint.
 - **Erreurs métier en valeurs** (`sealed class` + `Outcome`) : aucune exception métier, et chaque échec est expliqué en français.
 - **Sécurité réseau** : appairage par PIN, jeton de 256 bits, filtre d'IP privées, 10 requêtes/s par client, jeton jamais journalisé (testé).
 - **Testé sur l'appareil réel** : volume, lancement d'applis, overlay, minuteur de veille et démarrage au boot vérifiés sur le projecteur (voir [docs/DEVICE.md](docs/DEVICE.md)). Cela a permis de trouver et contourner un gestionnaire d'arrière-plan de la ROM qui bloquait le service sans aucun log.
-- **Qualité outillée** : 370 tests (JUnit 5, Kotest, MockK, Turbine, `testApplication`, `MockEngine`), couverture du domaine imposée à 80 % minimum par Kover (98,7 % mesurés), detekt, ktlint, CI GitHub Actions.
-- **Choix mesurés** : un jeu de 54 phrases réelles compare les interpréteurs. Le modèle par défaut a été choisi sur ces chiffres (voir [Mesures](#mesures)).
+- **Qualité outillée** : 394 tests (JUnit 5, Kotest, MockK, Turbine, `testApplication`, `MockEngine`), couverture du domaine imposée à 80 % minimum par Kover (99,0 % mesurés), detekt, ktlint, CI GitHub Actions.
+- **Choix mesurés** : un jeu de 62 phrases réelles compare les interpréteurs. Le modèle par défaut a été choisi sur ces chiffres (voir [Mesures](#mesures)).
 
 ## Architecture
 
@@ -55,11 +55,13 @@ Le détail (modules, ports, flux complet d'une phrase, sécurité) se trouve dan
 
 | Exemple | Action |
 |---|---|
-| « monte le son », « mets le son à 40 », « coupe le son » | Volume |
+| « monte le son », « monte le son à 70 », « baisse le son de 40 », « coupe le son » | Volume : « à » fixe le niveau, « de » le fait varier (jusqu'à 100 points) |
 | « lance YouTube », « ouvre Netflix », « lance Kodi » | Lancement d'appli (si installée) |
 | « lance la dernière vidéo de MrBeast », « mets une vidéo de chats » | Lecture directe d'une vidéo YouTube |
 | « cherche recette de crêpes sur YouTube » | Page de résultats YouTube |
-| « pause », « reprends », « avance », « recule » | Touches média |
+| « pause », « reprends », « avance », « recule » | Lecture, pause, saut de 30 s |
+| « mets la vidéo à 10 minutes », « va à 1 heure 20 », « reviens au début » | Position précise dans la vidéo |
+| « avance de 2 minutes », « recule de 30 secondes » | Déplacement d'une durée |
 | « éteins dans 30 minutes » | Minuteur de veille : pause, puis verrouillage de l'écran |
 | « mode film », « je vais dormir » | Macro (suite de commandes enregistrée) |
 | « baisse le son et mets pause » | Jusqu'à 5 actions enchaînées |
@@ -131,9 +133,15 @@ adb shell settings get secure enabled_accessibility_services
 adb shell settings put secure enabled_accessibility_services "com.yyl.automouse/com.yyl.automouse.GlobalPointerAccessibilityService:dev.vizyovoice.hub/dev.vizyovoice.adapters.android.SleepAccessibilityService"
 ```
 
-Android désactive ce service à chaque mise à jour de l'APK : il faut le réactiver après chaque `adb install -r`.
+Android peut désactiver ce service à une mise à jour de l'APK : le réactiver si le minuteur ne marche plus.
 
-6. Lancer VizyoHub une fois. Il redémarre ensuite seul à chaque allumage (`BOOT_COMPLETED`).
+6. Autoriser l'accès aux sessions média, pour avancer ou reculer dans une vidéo YouTube (sans cet accès, « avance » retombe sur la touche média et « mets la vidéo à 10 minutes » échoue) :
+
+```powershell
+adb shell cmd notification allow_listener dev.vizyovoice.hub/dev.vizyovoice.adapters.android.MediaSessionAccess
+```
+
+7. Lancer VizyoHub une fois. Il redémarre ensuite seul à chaque allumage (`BOOT_COMPLETED`).
 
 > **Sécurité : désactivez le débogage ADB une fois l'installation terminée.** Tant qu'il est actif, n'importe quel appareil du réseau peut tenter de se connecter au projecteur sur le port 5555.
 
@@ -172,27 +180,29 @@ Toutes les routes sauf `/v1/pair` exigent `Authorization: Bearer <token>`.
 ./gradlew :eval:run
 ```
 
-La dernière commande lit `eval/utterances.csv` (54 phrases et commandes attendues). Elle interroge les règles, puis chaque modèle Ollama joignable (`OLLAMA_URL`, `EVAL_MODELS`), et écrit [eval/REPORT.md](eval/REPORT.md).
+La dernière commande lit `eval/utterances.csv` (62 phrases et commandes attendues). Elle interroge les règles, puis chaque modèle Ollama joignable (`OLLAMA_URL`, `EVAL_MODELS`), et écrit [eval/REPORT.md](eval/REPORT.md).
 
 ## Mesures
 
-Précision sur les 54 phrases du jeu d'évaluation, latence mesurée sur le PC de développement avec le modèle déjà chargé :
+Précision sur les 62 phrases du jeu d'évaluation, latence mesurée sur le PC de développement avec le modèle déjà chargé :
 
 | Interpréteur | Précision | Latence moyenne | p95 |
 |---|---:|---:|---:|
-| Règles seules (hors ligne) | 81,5 % | 0,1 ms | 0,1 ms |
-| `qwen2.5:3b` puis règles | 70,4 % | 350 ms | 658 ms |
-| **`qwen3.5:4b` puis règles, `think: false` (défaut)** | **90,7 %** | **936 ms** | **1 452 ms** |
+| Règles seules (hors ligne) | 83,9 % | 0,1 ms | 0,2 ms |
+| `qwen2.5:3b` puis règles | 75,8 % | 325 ms | 515 ms |
+| `qwen3.5:4b` puis règles | 88,7 % | 932 ms | 1 462 ms |
+| **Règles exactes, puis `qwen3.5:4b` (`think: false`), puis règles (défaut)** | **93,5 %** | **233 ms** | **1 155 ms** |
 
 Une phrase compte comme réussie si le projecteur exécuterait exactement les actions attendues : un « lance YouTube » ajouté devant une recherche ou une lecture YouTube ne change rien à l'écran et n'est pas compté comme une erreur. Le raisonnement actif de `qwen3.5:4b` (86 %, 1,8 s en moyenne sur les 50 premières phrases) a été écarté (ADR-006).
 
-Les règles échouent sur les phrases libres (« on se regarde des vidéos de chats », « c'est trop fort »). Le LLM les comprend.
+Les règles échouent sur les phrases libres (« on se regarde des vidéos de chats », « c'est trop fort ») ; le LLM les comprend. À l'inverse, le LLM se trompe parfois sur un ordre précis (« monte le son à 70 » → +20) que les règles lisent sans erreur. D'où l'ordre retenu : les règles quand elles comprennent toute la phrase, le LLM sinon (ADR-012).
 
 | Mesure sur le projecteur | Valeur |
 |---|---|
 | RAM de VizyoHub, build release (`dumpsys meminfo`, PSS total) | **69 Mo** (objectif < 80 Mo ; build debug : 100 Mo) |
-| « mets le son à 30 et lance youtube », de la requête à la réponse | 1,85 s |
-| « pause » | 1,0 s |
+| « mets le son à 30 et lance youtube », de la requête à la réponse | 0,7 s (1,85 s quand l'IA lisait toutes les phrases) |
+| « pause » | 0,1 à 0,4 s (1,0 s avant) |
+| « c'est un peu trop fort », phrase libre lue par l'IA | 1,6 s |
 | « lance la dernière vidéo de MrBeast », jusqu'au lancement de la lecture | 3,6 s |
 | Taille des APK | VizyoHub 40 Mo (release), VizyoRemote 30 Mo (debug), non minifiés |
 
@@ -205,6 +215,7 @@ Les règles échouent sur les phrases libres (« on se regarde des vidéos de ch
 - **Overlay** : la permission `SYSTEM_ALERT_WINDOW` s'accorde par ADB. Sans elle, le retour s'affiche dans un Toast.
 - **HTTP en clair sur le réseau local** : le jeton Bearer circule sans TLS. Le risque est limité à un réseau domestique de confiance (filtre d'IP privées).
 - **Jeton côté téléphone** : il est stocké dans le DataStore privé de l'appli, pas dans le Keystore, et il est exclu des sauvegardes.
+- **Position dans la vidéo** : impossible pendant une publicité YouTube (le lecteur refuse alors tout déplacement). Avancer au-delà d'une coupure publicitaire peut lancer une pub avant la reprise au bon endroit.
 - **IA** : le PC doit être allumé, sinon les règles prennent le relais (« mode hors ligne » dans le retour).
 
 ## Licence et auteur

@@ -62,6 +62,7 @@ Le minuteur appelle `GLOBAL_ACTION_LOCK_SCREEN`. Sur ce projecteur, cette action
 |---|---|
 | Overlay de retour | `adb shell appops set dev.vizyovoice.hub SYSTEM_ALERT_WINDOW allow` |
 | Minuteur de veille | commande `settings put secure enabled_accessibility_services` ci-dessus |
+| Avance et position dans les vidéos | `adb shell cmd notification allow_listener dev.vizyovoice.hub/dev.vizyovoice.adapters.android.MediaSessionAccess` |
 
 ## Mesures
 
@@ -81,6 +82,8 @@ Le minuteur appelle `GLOBAL_ACTION_LOCK_SCREEN`. Sur ce projecteur, cette action
 | Volume (`STREAM_MUSIC`) | OK : 100 → 30 → 40 → 25 %, relu par `/v1/status` |
 | Lancement YouTube, Kodi | OK : l'appli passe au premier plan (`mResumedActivity`) |
 | Touches média (pause) | OK |
+| Position dans la vidéo | OK par la session média de YouTube : « mets la vidéo à 3 minutes » → 3:00, « avance de 2 minutes » → 5:01, « recule de 1 minute » → 4:02, « avance » → +30 s, la lecture continue. La touche `MEDIA_FAST_FORWARD` mettait au contraire YouTube en pause. Pendant une pub, le lecteur n'accepte aucun déplacement (`actions` sans `ACTION_SEEK_TO`). |
+| Volume exact | « monte le son à 70 » → 70 %, « baisse le son à 10 » → 10 %, « monte le son de 50 » → 60 %, en 0,1 à 0,3 s (règles, sans IA) |
 | Lecture directe YouTube | OK : « lance la dernière vidéo de MrBeast » ouvre la dernière vidéo de la chaîne (3,6 s), « mets une vidéo de chats » lance la première vidéo trouvée. Une pub YouTube peut passer avant. |
 | Overlay de retour | OK : bulle « Volume 30 %, YouTube lancé » en bas de l'écran |
 | Refus du domaine | OK : volume 140 → HTTP 422 `volume_out_of_range` |

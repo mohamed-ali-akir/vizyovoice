@@ -59,10 +59,10 @@ flowchart LR
 
 | Port | Adaptateur |
 |---|---|
-| `InterpreterPort` | `OllamaInterpreter`, `RulesInterpreter`, chaînés par `FallbackInterpreter` |
+| `InterpreterPort` | `RulesInterpreter` d'abord (`ExactFirstInterpreter`), puis `OllamaInterpreter` avec repli sur les règles (`FallbackInterpreter`) |
 | `VolumePort` | `AndroidVolume` (`AudioManager`, `STREAM_MUSIC`) |
 | `AppLauncherPort` | `AndroidAppLauncher` (`getLaunchIntentForPackage`, recherche et lecture YouTube par URL) |
-| `MediaPort` | `AndroidMedia` (`dispatchMediaKeyEvent`) |
+| `MediaPort` | `AndroidMedia` : touches média (`dispatchMediaKeyEvent`) et déplacement dans la vidéo par la session média du lecteur (`MediaController.seekTo`) |
 | `OverlayPort` | `AndroidOverlay` (`TYPE_APPLICATION_OVERLAY`, repli sur un Toast) |
 | `TimerPort` | `AccessibilitySleepTimer` (`GLOBAL_ACTION_LOCK_SCREEN`) |
 | `VideoFinderPort` | `YouTubeVideoFinder` (Ktor client, délai de 6 s, `null` en cas d'échec) |
@@ -87,12 +87,17 @@ sequenceDiagram
     R->>H: POST /v1/utterances {text} + Bearer
     H->>H: IP privée ? débit ≤ 10/s ? jeton valide ?
     H->>D: handle(text)
-    D->>O: /api/chat + tools (timeout 2,5 s)
-    alt Ollama répond avec des tool calls valides
-        O-->>D: set_volume(30), launch_app(YOUTUBE)
-    else hors ligne, timeout, JSON invalide, outil inconnu
-        D->>L: interpret(text)
-        L-->>D: commandes (offline = true)
+    D->>L: interpret(text), formulations fixes
+    alt les règles comprennent toute la phrase et chaque commande est valide
+        L-->>D: set_volume(30), launch_app(YOUTUBE)
+    else phrase libre (« c'est trop fort »)
+        D->>O: /api/chat + tools (timeout 2,5 s)
+        alt Ollama répond avec des tool calls valides
+            O-->>D: adjust_volume(-10)
+        else hors ligne, timeout, JSON invalide, outil inconnu
+            D->>L: interpret(text)
+            L-->>D: commandes ou non compris (offline = true)
+        end
     end
     D->>D: CommandPlan : retire un lancement d'appli rendu inutile par une recherche ou une lecture
     D->>D: CommandValidator : bornes, liste blanche, ≤ 5 commandes
@@ -106,6 +111,7 @@ sequenceDiagram
 
 Points clés :
 
+1. **Les formulations fixes d'abord.** « monte le son à 70 » ou « avance de 2 minutes » sont lues par les règles, sans IA : l'action est exactement celle demandée, en 0,1 à 0,3 s. L'IA ne traite que les phrases libres (ADR-012).
 1. **L'IA choisit, le domaine décide.** Ollama ne voit qu'une liste fermée d'outils, limitée aux applis installées et aux macros existantes. Sa réponse est convertie en `Command`, puis validée comme n'importe quelle autre entrée. Aucun texte de l'IA n'est exécuté.
 2. **Tout ou rien.** Une seule commande invalide rejette toute la phrase, avec un message en français (`DomainError`). Le contenu des macros est validé avant la première action.
 3. **Pas d'exception métier.** Les erreurs sont des valeurs (`Outcome`, `DomainError`). Les pannes d'infrastructure sont converties par `safely` (ADR-008).
