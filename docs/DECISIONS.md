@@ -1,0 +1,37 @@
+# Décisions d'architecture (ADR courts)
+
+Format : contexte → décision → conséquences.
+
+## ADR-001 — Build : Gradle 9.9 + AGP 9.5 + Kotlin 2.5, convention plugins
+
+- **Contexte** : le prompt demande les dernières versions stables, un version catalog et des convention plugins.
+- **Décision** : Gradle 9.9.3 (wrapper), AGP 9.5.3, Kotlin 2.5.0, compileSdk/targetSdk 37. Quatre plugins de convention dans `build-logic/` : `vizyo.jvm.library`, `vizyo.android.library`, `vizyo.android.application`, `vizyo.compose`.
+- **Conséquences** : AGP 9 compile Kotlin lui-même, on n'applique donc pas `org.jetbrains.kotlin.android`. Les modules JVM produisent du bytecode Java 17 pour rester consommables par Android.
+
+## ADR-002 — detekt 1.23.8 plutôt que 2.0
+
+- **Contexte** : detekt 2.0 n'existe qu'en alpha ; 1.23.8 embarque Kotlin 2.0.21.
+- **Décision** : detekt 1.23.8, avec la version de Kotlin forcée sur la configuration `detekt` (sinon conflit avec Kotlin 2.5).
+- **Conséquences** : analyse sans résolution de types (suffisant ici). Passage à detekt 2 dès sa sortie stable.
+
+## ADR-003 — JUnit 5 sur les modules Android sans plugin tiers
+
+- **Contexte** : le prompt impose JUnit 5. Les tests unitaires locaux d'AGP sont de simples tâches Gradle `Test`.
+- **Décision** : `useJUnitPlatform()` sur toutes les tâches `Test`, sans le plugin `android-junit5`.
+- **Conséquences** : pas de JUnit 5 pour les tests instrumentés (on n'en a pas besoin : la logique testable vit dans des modules JVM).
+
+## ADR-004 — `out-storage` en Kotlin/JVM
+
+- **Contexte** : DataStore Preferences existe en version JVM (`datastore-preferences-core`).
+- **Décision** : `out-storage` est un module JVM ; l'appli Android lui passe le chemin du fichier.
+- **Conséquences** : stockage testé sans émulateur, module plus léger.
+
+## ADR-005 — Pas de `.claude/` ni de dépôt GitHub pour l'instant
+
+- **Contexte** : l'utilisateur n'a pas autorisé les hooks/agents dans `.claude/` ni la création du dépôt distant.
+- **Décision** : vérification par `./gradlew check assembleDebug` lancée à la main à chaque jalon ; la CI est écrite (`.github/workflows/ci.yml`) mais ne tourne qu'une fois le dépôt poussé.
+
+## ADR-006 — Modèle IA par défaut
+
+- **Contexte** : le prompt propose `qwen2.5:3b` ; `qwen3.5:4b` est déjà présent sur le PC.
+- **Décision** : `qwen2.5:3b` par défaut (rapide, tool calling fiable) ; l'éval compare les deux.
