@@ -6,6 +6,8 @@ import dev.vizyovoice.adapters.rules.RulesInterpreter
 import dev.vizyovoice.domain.model.AvailableActions
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.port.outbound.InterpreterPort
+import dev.vizyovoice.domain.service.CommandValidator
+import dev.vizyovoice.domain.service.ExactFirstInterpreter
 import dev.vizyovoice.domain.service.FallbackInterpreter
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -29,6 +31,9 @@ suspend fun interpreters(): List<Pair<String, InterpreterPort>> {
                 listOf(
                     "Ollama $model seul" to llm,
                     "Ollama $model puis règles" to FallbackInterpreter(llm, rules),
+                    // What the projector runs: fixed phrasings first, the LLM for the rest.
+                    "Règles exactes, puis Ollama $model" to
+                        ExactFirstInterpreter(rules, FallbackInterpreter(llm, rules), CommandValidator()),
                 )
             } else {
                 println("Skipping $model: not reachable at $url")

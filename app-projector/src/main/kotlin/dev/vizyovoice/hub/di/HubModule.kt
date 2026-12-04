@@ -36,6 +36,7 @@ import dev.vizyovoice.domain.service.AvailableActionsProvider
 import dev.vizyovoice.domain.service.CommandExecutor
 import dev.vizyovoice.domain.service.CommandPipeline
 import dev.vizyovoice.domain.service.CommandValidator
+import dev.vizyovoice.domain.service.ExactFirstInterpreter
 import dev.vizyovoice.domain.service.ExecuteCommandService
 import dev.vizyovoice.domain.service.FallbackInterpreter
 import dev.vizyovoice.domain.service.FeedbackHub
@@ -91,7 +92,14 @@ fun hubModule(version: String) =
             OllamaInterpreter.create { settings.settings.first().let { OllamaConfig(it.ollamaUrl, it.model) } }
         }
         // Chain of responsibility: local LLM first, French rules when it is offline or does not understand.
-        single<InterpreterPort> { FallbackInterpreter(primary = get<OllamaInterpreter>(), fallback = RulesInterpreter()) }
+        single<InterpreterPort> {
+            val rules = RulesInterpreter()
+            ExactFirstInterpreter(
+                exact = rules,
+                general = FallbackInterpreter(primary = get<OllamaInterpreter>(), fallback = rules),
+                validator = get(),
+            )
+        }
 
         // Domain
         singleOf(::CommandValidator)
