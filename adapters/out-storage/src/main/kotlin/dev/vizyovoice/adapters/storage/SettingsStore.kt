@@ -11,7 +11,7 @@ data class HubSettings(
 ) {
     companion object {
         const val DEFAULT_OLLAMA_URL = "http://192.168.1.43:11434"
-        const val DEFAULT_MODEL = "qwen2.5:3b"
+        const val DEFAULT_MODEL = "qwen3.5:4b"
     }
 }
 
