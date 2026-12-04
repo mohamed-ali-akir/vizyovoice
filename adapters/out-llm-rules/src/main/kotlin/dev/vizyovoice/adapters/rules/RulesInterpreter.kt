@@ -2,7 +2,6 @@ package dev.vizyovoice.adapters.rules
 
 import dev.vizyovoice.domain.model.AvailableActions
 import dev.vizyovoice.domain.model.Command
-import dev.vizyovoice.domain.model.Limits
 import dev.vizyovoice.domain.port.outbound.Interpretation
 import dev.vizyovoice.domain.port.outbound.InterpreterPort
 
@@ -34,7 +33,9 @@ class RulesInterpreter : InterpreterPort {
         available: AvailableActions,
     ): Interpretation {
         val clauses = ClauseSplitter.split(text)
-        if (clauses.isEmpty() || clauses.size > Limits.MAX_COMMANDS_PER_UTTERANCE) return Interpretation.NotUnderstood()
+        // More than 5 clauses are still parsed: the domain then answers "Trop d'actions…", clearer than "pas compris".
+        // A hard cap keeps pathological inputs cheap.
+        if (clauses.isEmpty() || clauses.size > MAX_CLAUSES) return Interpretation.NotUnderstood()
         val commands = clauses.map { parse(it, available) ?: return Interpretation.NotUnderstood() }
         return Interpretation.Understood(commands)
     }
@@ -43,4 +44,8 @@ class RulesInterpreter : InterpreterPort {
         clause: Clause,
         available: AvailableActions,
     ): Command? = rules.firstNotNullOfOrNull { it.parse(clause, available) }
+
+    private companion object {
+        const val MAX_CLAUSES = 20
+    }
 }

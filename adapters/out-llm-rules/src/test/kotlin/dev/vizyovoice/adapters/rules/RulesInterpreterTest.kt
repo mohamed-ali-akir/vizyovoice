@@ -79,8 +79,9 @@ class RulesInterpreterTest {
     }
 
     @Test
-    fun `refuses more than five clauses`() {
-        interpret("pause et lecture et pause et lecture et pause et lecture") shouldBe Interpretation.NotUnderstood()
+    fun `passes more than five clauses on so the domain explains the limit`() {
+        commandsOf("pause et lecture et pause et lecture et pause et lecture").size shouldBe 6
+        interpret(List(21) { "pause" }.joinToString(" et ")) shouldBe Interpretation.NotUnderstood()
         commandsOf("pause et lecture et pause et lecture et pause").size shouldBe 5
     }
 
