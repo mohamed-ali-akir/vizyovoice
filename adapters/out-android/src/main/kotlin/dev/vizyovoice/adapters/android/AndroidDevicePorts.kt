@@ -30,8 +30,9 @@ class AndroidVolume(
     override suspend fun setLevel(level: Int): Boolean =
         withContext(Dispatchers.Main) {
             val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val index = VolumeScale.targetIndex(level, audio.getStreamVolume(AudioManager.STREAM_MUSIC), max)
             // FLAG_SHOW_UI: the projector shows its own volume bar, as with the remote.
-            runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, VolumeScale.toIndex(level, max), AudioManager.FLAG_SHOW_UI) }
+            runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, index, AudioManager.FLAG_SHOW_UI) }
                 .isSuccess
         }
 }

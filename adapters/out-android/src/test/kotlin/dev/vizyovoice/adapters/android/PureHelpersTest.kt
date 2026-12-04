@@ -18,6 +18,18 @@ class PureHelpersTest {
     }
 
     @Test
+    fun `a volume change always moves at least one step on a 15-step stream`() {
+        VolumeScale.targetIndex(65, currentIndex = 9, max = 15) shouldBe 10
+        VolumeScale.targetIndex(63, currentIndex = 9, max = 15) shouldBe 10
+        VolumeScale.targetIndex(57, currentIndex = 9, max = 15) shouldBe 8
+        VolumeScale.targetIndex(60, currentIndex = 9, max = 15) shouldBe 9
+        VolumeScale.targetIndex(100, currentIndex = 15, max = 15) shouldBe 15
+        VolumeScale.targetIndex(150, currentIndex = 15, max = 15) shouldBe 15
+        VolumeScale.targetIndex(0, currentIndex = 0, max = 15) shouldBe 0
+        VolumeScale.targetIndex(30, currentIndex = 0, max = 15) shouldBe 5
+    }
+
+    @Test
     fun `every known app has packages, TV build preferred`() {
         KnownApp.entries.forEach { KnownPackages.byApp[it].isNullOrEmpty() shouldBe false }
         KnownPackages.resolve(KnownApp.YOUTUBE) { true } shouldBe "com.google.android.youtube.tv"

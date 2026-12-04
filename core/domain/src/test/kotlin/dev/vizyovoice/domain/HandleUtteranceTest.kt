@@ -73,6 +73,16 @@ class HandleUtteranceTest {
         }
 
     @Test
+    fun `the feedback announces the level the device actually applied`() =
+        runTest {
+            volume.steps = 15
+            understood(Command.SetVolume(62))
+            handle("volume 62").message shouldBe "Volume 60 %"
+            understood(Command.AdjustVolume(5))
+            handle("plus fort").message shouldBe "Volume 67 %"
+        }
+
+    @Test
     fun `offline interpretation is flagged in the feedback`() =
         runTest {
             understood(Command.Media(MediaAction.PAUSE), offline = true)
