@@ -1,0 +1,161 @@
+package dev.vizyovoice.remote.ui
+
+import android.speech.SpeechRecognizer
+import androidx.annotation.StringRes
+import dev.vizyovoice.contracts.AppDto
+import dev.vizyovoice.contracts.CommandDto
+import dev.vizyovoice.contracts.MediaActionDto
+import dev.vizyovoice.remote.R
+import dev.vizyovoice.remote.data.ApiError
+import kotlin.math.abs
+
+/** French message for an API failure. Server messages (already French) win over generic ones. */
+fun ApiError.toUiText(): UiText =
+    when (this) {
+        ApiError.Unreachable -> {
+            UiText.Res(R.string.error_unreachable)
+        }
+
+        ApiError.NotPaired, ApiError.Unauthorized -> {
+            UiText.Res(R.string.error_unauthorized)
+        }
+
+        is ApiError.InvalidPin -> {
+            message.orRes(R.string.error_invalid_pin)
+        }
+
+        is ApiError.PairingConflict -> {
+            message.orRes(R.string.error_pairing_conflict)
+        }
+
+        is ApiError.Forbidden -> {
+            message.orRes(R.string.error_forbidden)
+        }
+
+        is ApiError.Rejected -> {
+            message.orRes(R.string.error_rejected)
+        }
+
+        is ApiError.NotFound -> {
+            message.orRes(R.string.error_not_found)
+        }
+
+        ApiError.RateLimited -> {
+            UiText.Res(R.string.error_rate_limited)
+        }
+
+        is ApiError.Unexpected -> {
+            if (status == null) UiText.Res(R.string.error_unexpected) else UiText.Res(R.string.error_unexpected_status, listOf(status))
+        }
+    }
+
+/** Failures worth a "retry" button (transient). */
+val ApiError.isRetryable: Boolean
+    get() = this == ApiError.Unreachable || this == ApiError.RateLimited || this is ApiError.Unexpected
+
+private fun String?.orRes(
+    @StringRes fallback: Int,
+): UiText = if (isNullOrBlank()) UiText.Res(fallback) else UiText.Raw(this)
+
+/** Short French description of a command (macro list and editor). */
+fun CommandDto.describe(): UiText =
+    when (this) {
+        is CommandDto.SetVolume -> {
+            UiText.Res(R.string.command_set_volume, listOf(level))
+        }
+
+        is CommandDto.AdjustVolume -> {
+            UiText.Res(if (delta >= 0) R.string.command_volume_up else R.string.command_volume_down, listOf(abs(delta)))
+        }
+
+        is CommandDto.LaunchApp -> {
+            UiText.Res(R.string.command_launch_app, listOf(app.label()))
+        }
+
+        is CommandDto.Search -> {
+            UiText.Res(R.string.command_search, listOf(query, app.label()))
+        }
+
+        is CommandDto.Media -> {
+            UiText.Res(action.labelRes())
+        }
+
+        is CommandDto.SleepTimer -> {
+            UiText.Res(R.string.command_sleep_timer, listOf(minutes))
+        }
+
+        is CommandDto.ShowMessage -> {
+            UiText.Res(R.string.command_show_message, listOf(text))
+        }
+
+        is CommandDto.RunMacro -> {
+            UiText.Res(R.string.command_run_macro, listOf(name))
+        }
+    }
+
+fun AppDto.label(): UiText =
+    UiText.Res(
+        when (this) {
+            AppDto.YOUTUBE -> R.string.app_youtube
+            AppDto.NETFLIX -> R.string.app_netflix
+            AppDto.KODI -> R.string.app_kodi
+            AppDto.SMARTTUBE -> R.string.app_smarttube
+        },
+    )
+
+@StringRes
+fun MediaActionDto.labelRes(): Int =
+    when (this) {
+        MediaActionDto.PLAY -> R.string.media_play
+        MediaActionDto.PAUSE -> R.string.media_pause
+        MediaActionDto.SEEK_FWD -> R.string.media_seek_fwd
+        MediaActionDto.SEEK_BACK -> R.string.media_seek_back
+    }
+
+// SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED / ERROR_LANGUAGE_UNAVAILABLE exist from API 31 only.
+private const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
+private const val ERROR_LANGUAGE_UNAVAILABLE = 13
+
+/**
+ * French message for a [SpeechRecognizer] error code, or null when the error needs no message
+ * (ERROR_CLIENT is raised when the user stops listening himself).
+ */
+@StringRes
+fun speechErrorMessage(code: Int): Int? =
+    when (code) {
+        SpeechRecognizer.ERROR_CLIENT -> {
+            null
+        }
+
+        SpeechRecognizer.ERROR_NO_MATCH -> {
+            R.string.speech_error_no_match
+        }
+
+        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+            R.string.speech_error_timeout
+        }
+
+        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> {
+            R.string.speech_error_network
+        }
+
+        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
+            R.string.speech_error_busy
+        }
+
+        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+            R.string.speech_error_permission
+        }
+
+        SpeechRecognizer.ERROR_AUDIO -> {
+            R.string.speech_error_audio
+        }
+
+        ERROR_LANGUAGE_NOT_SUPPORTED, ERROR_LANGUAGE_UNAVAILABLE -> {
+            R.string.speech_error_language
+        }
+
+        else -> {
+            R.string.speech_error_generic
+        }
+    }

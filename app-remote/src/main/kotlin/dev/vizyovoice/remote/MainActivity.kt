@@ -3,19 +3,18 @@ package dev.vizyovoice.remote
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.activity.enableEdgeToEdge
+import dev.vizyovoice.remote.ui.VizyoRemoteRoot
+import dev.vizyovoice.remote.ui.theme.VizyoTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        val container = (application as VizyoRemoteApp).container
         setContent {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                BasicText(text = stringResource(R.string.app_name))
+            VizyoTheme {
+                VizyoRemoteRoot(container)
             }
         }
     }
