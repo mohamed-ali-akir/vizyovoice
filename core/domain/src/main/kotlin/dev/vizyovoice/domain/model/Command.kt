@@ -1,0 +1,61 @@
+package dev.vizyovoice.domain.model
+
+/**
+ * Closed set of actions the projector can perform. Interpreters (LLM or rules) may only pick among these;
+ * nothing produced by an interpreter is ever executed as free text.
+ */
+sealed interface Command {
+    /** Absolute volume, 0..100 %. */
+    data class SetVolume(
+        val level: Int,
+    ) : Command
+
+    /** Relative volume change, -30..+30 points (0 excluded). */
+    data class AdjustVolume(
+        val delta: Int,
+    ) : Command
+
+    data class LaunchApp(
+        val app: KnownApp,
+    ) : Command
+
+    data class Search(
+        val app: KnownApp,
+        val query: String,
+    ) : Command
+
+    data class Media(
+        val action: MediaAction,
+    ) : Command
+
+    /** Sleep timer, 1..240 minutes. */
+    data class SleepTimer(
+        val minutes: Int,
+    ) : Command
+
+    /** On-screen message, at most 200 characters. */
+    data class ShowMessage(
+        val text: String,
+    ) : Command
+
+    data class RunMacro(
+        val name: String,
+    ) : Command
+}
+
+/** Apps the assistant knows about. Android package names live in the Android adapter, not here. */
+enum class KnownApp(
+    val label: String,
+) {
+    YOUTUBE("YouTube"),
+    NETFLIX("Netflix"),
+    KODI("Kodi"),
+    SMARTTUBE("SmartTube"),
+}
+
+enum class MediaAction {
+    PLAY,
+    PAUSE,
+    SEEK_FWD,
+    SEEK_BACK,
+}

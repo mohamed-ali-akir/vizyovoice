@@ -28,3 +28,5 @@ style:
     max: 4
   WildcardImport:
     active: true
+  MaxLineLength:
+    maxLineLength: 140

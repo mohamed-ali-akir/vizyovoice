@@ -1,0 +1,190 @@
+package dev.vizyovoice.domain.service
+
+import dev.vizyovoice.domain.error.DomainError
+import dev.vizyovoice.domain.error.Outcome
+import dev.vizyovoice.domain.model.AvailableActions
+import dev.vizyovoice.domain.model.Command
+import dev.vizyovoice.domain.model.Macro
+import dev.vizyovoice.domain.model.MediaAction
+import dev.vizyovoice.domain.port.outbound.AppLauncherPort
+import dev.vizyovoice.domain.port.outbound.MediaPort
+import dev.vizyovoice.domain.port.outbound.SearchResult
+import dev.vizyovoice.domain.port.outbound.StoragePort
+import dev.vizyovoice.domain.port.outbound.TimerPort
+import dev.vizyovoice.domain.port.outbound.VolumePort
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** What actually happened: commands run in order, stopping at the first failure. */
+data class ExecutionReport(
+    val executed: List<Command>,
+    val phrases: List<String>,
+    val failure: DomainError? = null,
+)
+
+/**
+ * Runs already-validated commands in order. One execution at a time (two phones talking at once
+ * must not interleave volume reads and writes).
+ */
+class CommandExecutor(
+    private val volume: VolumePort,
+    private val launcher: AppLauncherPort,
+    private val media: MediaPort,
+    private val timer: TimerPort,
+    private val storage: StoragePort,
+    private val validator: CommandValidator,
+) {
+    private val mutex = Mutex()
+
+    suspend fun execute(
+        commands: List<Command>,
+        available: AvailableActions,
+    ): ExecutionReport = mutex.withLock { runAll(commands, available) }
+
+    private suspend fun runAll(
+        commands: List<Command>,
+        available: AvailableActions,
+    ): ExecutionReport {
+        val executed = mutableListOf<Command>()
+        val phrases = mutableListOf<String>()
+        for (command in commands) {
+            when (val step = runOne(command, available)) {
+                is Step.Done -> {
+                    executed += command
+                    phrases += step.phrase
+                }
+
+                is Step.Failed -> {
+                    step.partial?.let { phrases += it }
+                    return ExecutionReport(executed, phrases, step.error)
+                }
+            }
+        }
+        return ExecutionReport(executed, phrases)
+    }
+
+    private suspend fun runOne(
+        command: Command,
+        available: AvailableActions,
+    ): Step =
+        when (command) {
+            is Command.SetVolume -> {
+                setVolume(command.level)
+            }
+
+            is Command.AdjustVolume -> {
+                // Never guess the current level: a wrong guess could turn "louder" into "quieter".
+                val current = safely<Int?>(null) { volume.level() }
+                if (current == null) {
+                    Step.Failed(DomainError.ExecutionFailed("volume"))
+                } else {
+                    setVolume((current + command.delta).coerceIn(0, MAX_LEVEL))
+                }
+            }
+
+            is Command.LaunchApp -> {
+                done(safely(false) { launcher.launch(command.app) }, "${command.app.label} lancé", command)
+            }
+
+            is Command.Search -> {
+                search(command)
+            }
+
+            is Command.Media -> {
+                done(safely(false) { media.send(command.action) }, command.action.phrase(), command)
+            }
+
+            is Command.SleepTimer -> {
+                done(safely(false) { timer.schedule(command.minutes) }, "Mise en veille dans ${command.minutes} min", command)
+            }
+
+            is Command.ShowMessage -> {
+                Step.Done(command.text.trim())
+            }
+
+            is Command.RunMacro -> {
+                runMacro(command, available)
+            }
+        }
+
+    private suspend fun setVolume(level: Int): Step {
+        val phrase = if (level == 0) "Son coupé" else "Volume $level %"
+        return done(safely(false) { volume.setLevel(level) }, phrase, "volume")
+    }
+
+    private suspend fun search(command: Command.Search): Step {
+        val query = command.query.trim()
+        return when (safely(SearchResult.FAILED) { launcher.search(command.app, query) }) {
+            SearchResult.SEARCHED -> Step.Done("Recherche « $query » sur ${command.app.label}")
+            SearchResult.LAUNCHED_ONLY -> Step.Done("${command.app.label} lancé (recherche non disponible)")
+            SearchResult.FAILED -> Step.Failed(DomainError.ExecutionFailed("recherche sur ${command.app.label}"))
+        }
+    }
+
+    private suspend fun runMacro(
+        command: Command.RunMacro,
+        available: AvailableActions,
+    ): Step {
+        val name = Macro.normalizeName(command.name)
+        val macro =
+            safely(emptyList()) { storage.macros() }.firstOrNull { it.name == name }
+                ?: return Step.Failed(DomainError.UnknownMacro(command.name))
+        // Apps may have been uninstalled since the macro was saved: validate again before running.
+        val check = validator.validateMacro(macro, available)
+        if (check is Outcome.Failure) return Step.Failed(check.error)
+        val report = runAll(macro.commands, available)
+        val summary = "Macro « ${macro.name} » : ${report.phrases.joinToString(", ")}"
+        return when {
+            report.failure == null -> Step.Done(summary)
+            report.phrases.isEmpty() -> Step.Failed(report.failure)
+            else -> Step.Failed(report.failure, partial = summary)
+        }
+    }
+
+    private fun done(
+        ok: Boolean,
+        phrase: String,
+        command: Command,
+    ): Step = done(ok, phrase, command.describe())
+
+    private fun done(
+        ok: Boolean,
+        phrase: String,
+        action: String,
+    ): Step = if (ok) Step.Done(phrase) else Step.Failed(DomainError.ExecutionFailed(action))
+
+    private sealed interface Step {
+        data class Done(
+            val phrase: String,
+        ) : Step
+
+        /** [partial] describes what a macro did before failing. */
+        data class Failed(
+            val error: DomainError,
+            val partial: String? = null,
+        ) : Step
+    }
+
+    private companion object {
+        const val MAX_LEVEL = 100
+    }
+}
+
+internal fun MediaAction.phrase(): String =
+    when (this) {
+        MediaAction.PLAY -> "Lecture"
+        MediaAction.PAUSE -> "Pause"
+        MediaAction.SEEK_FWD -> "Avance rapide"
+        MediaAction.SEEK_BACK -> "Retour en arrière"
+    }
+
+internal fun Command.describe(): String =
+    when (this) {
+        is Command.SetVolume, is Command.AdjustVolume -> "volume"
+        is Command.LaunchApp -> "lancement de ${app.label}"
+        is Command.Search -> "recherche sur ${app.label}"
+        is Command.Media -> action.phrase().lowercase()
+        is Command.SleepTimer -> "minuteur de veille"
+        is Command.ShowMessage -> "message"
+        is Command.RunMacro -> "macro « $name »"
+    }

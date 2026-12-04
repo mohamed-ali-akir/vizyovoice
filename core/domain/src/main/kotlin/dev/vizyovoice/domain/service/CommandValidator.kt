@@ -1,0 +1,141 @@
+package dev.vizyovoice.domain.service
+
+import dev.vizyovoice.domain.error.DomainError
+import dev.vizyovoice.domain.error.Outcome
+import dev.vizyovoice.domain.model.AvailableActions
+import dev.vizyovoice.domain.model.Command
+import dev.vizyovoice.domain.model.KnownApp
+import dev.vizyovoice.domain.model.Limits
+import dev.vizyovoice.domain.model.Macro
+
+/** Sole judge of what may run. Any invalid command rejects the whole utterance. */
+class CommandValidator {
+    /**
+     * @param macros stored macros: the content of every macro the utterance runs is validated too, so that an
+     * invalid macro rejects the whole sentence before anything runs.
+     */
+    fun validateUtterance(
+        commands: List<Command>,
+        available: AvailableActions,
+        macros: Collection<Macro> = emptyList(),
+    ): Outcome<List<Command>> {
+        if (commands.isEmpty()) return Outcome.Failure(DomainError.NotUnderstood)
+        if (commands.size > Limits.MAX_COMMANDS_PER_UTTERANCE) {
+            return Outcome.Failure(DomainError.TooManyCommands(commands.size))
+        }
+        val checked = validateAll(commands, available)
+        return if (checked is Outcome.Failure) checked else macroContentError(commands, available, macros) ?: checked
+    }
+
+    private fun macroContentError(
+        commands: List<Command>,
+        available: AvailableActions,
+        macros: Collection<Macro>,
+    ): Outcome.Failure? =
+        commands
+            .filterIsInstance<Command.RunMacro>()
+            .mapNotNull { run -> macros.firstOrNull { it.name == Macro.normalizeName(run.name) } }
+            .firstNotNullOfOrNull { validateMacro(it, available) as? Outcome.Failure }
+
+    fun validateMacro(
+        macro: Macro,
+        available: AvailableActions,
+    ): Outcome<Macro> {
+        val name = Macro.normalizeName(macro.name)
+        return when {
+            name.isEmpty() || name.length > Limits.MAX_MACRO_NAME_LENGTH -> {
+                Outcome.Failure(DomainError.MacroNameInvalid)
+            }
+
+            macro.commands.isEmpty() || macro.commands.size > Limits.MAX_COMMANDS_PER_MACRO -> {
+                Outcome.Failure(DomainError.MacroSizeInvalid(macro.commands.size))
+            }
+
+            macro.commands.any { it is Command.RunMacro } -> {
+                Outcome.Failure(DomainError.NestedMacro)
+            }
+
+            else -> {
+                when (val checked = validateAll(macro.commands, available)) {
+                    is Outcome.Success -> Outcome.Success(Macro(name, checked.value))
+                    is Outcome.Failure -> checked
+                }
+            }
+        }
+    }
+
+    fun validate(
+        command: Command,
+        available: AvailableActions,
+    ): Outcome<Command> {
+        val error: DomainError? =
+            when (command) {
+                is Command.SetVolume -> {
+                    DomainError.VolumeOutOfRange(command.level).takeUnless { command.level in Limits.VOLUME }
+                }
+
+                is Command.AdjustVolume -> {
+                    DomainError
+                        .VolumeDeltaOutOfRange(command.delta)
+                        .takeUnless { command.delta != 0 && command.delta in -Limits.MAX_VOLUME_DELTA..Limits.MAX_VOLUME_DELTA }
+                }
+
+                is Command.LaunchApp -> {
+                    appError(command.app, available)
+                }
+
+                is Command.Search -> {
+                    appError(command.app, available) ?: queryError(command.query)
+                }
+
+                is Command.Media -> {
+                    null
+                }
+
+                is Command.SleepTimer -> {
+                    DomainError.SleepTimerOutOfRange(command.minutes).takeUnless { command.minutes in Limits.SLEEP_MINUTES }
+                }
+
+                is Command.ShowMessage -> {
+                    messageError(command.text)
+                }
+
+                is Command.RunMacro -> {
+                    DomainError
+                        .UnknownMacro(command.name)
+                        .takeUnless { Macro.normalizeName(command.name) in available.macroNames }
+                }
+            }
+        return if (error == null) Outcome.Success(command) else Outcome.Failure(error)
+    }
+
+    private fun validateAll(
+        commands: List<Command>,
+        available: AvailableActions,
+    ): Outcome<List<Command>> {
+        for (command in commands) {
+            val result = validate(command, available)
+            if (result is Outcome.Failure) return result
+        }
+        return Outcome.Success(commands)
+    }
+
+    private fun appError(
+        app: KnownApp,
+        available: AvailableActions,
+    ): DomainError? = DomainError.AppNotInstalled(app).takeUnless { app in available.installedApps }
+
+    private fun queryError(query: String): DomainError? =
+        when {
+            query.isBlank() -> DomainError.QueryBlank
+            query.trim().length > Limits.MAX_QUERY_LENGTH -> DomainError.QueryTooLong(query.trim().length)
+            else -> null
+        }
+
+    private fun messageError(text: String): DomainError? =
+        when {
+            text.isBlank() -> DomainError.MessageBlank
+            text.trim().length > Limits.MAX_MESSAGE_LENGTH -> DomainError.MessageTooLong(text.trim().length)
+            else -> null
+        }
+}

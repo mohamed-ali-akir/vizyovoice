@@ -1,0 +1,155 @@
+package dev.vizyovoice.domain
+
+import dev.vizyovoice.domain.model.AvailableActions
+import dev.vizyovoice.domain.model.KnownApp
+import dev.vizyovoice.domain.model.Macro
+import dev.vizyovoice.domain.model.MediaAction
+import dev.vizyovoice.domain.model.PairedDevice
+import dev.vizyovoice.domain.port.outbound.AppLauncherPort
+import dev.vizyovoice.domain.port.outbound.Clock
+import dev.vizyovoice.domain.port.outbound.Interpretation
+import dev.vizyovoice.domain.port.outbound.InterpreterPort
+import dev.vizyovoice.domain.port.outbound.MediaPort
+import dev.vizyovoice.domain.port.outbound.OverlayPort
+import dev.vizyovoice.domain.port.outbound.SearchResult
+import dev.vizyovoice.domain.port.outbound.SecretGenerator
+import dev.vizyovoice.domain.port.outbound.StoragePort
+import dev.vizyovoice.domain.port.outbound.TimerPort
+import dev.vizyovoice.domain.port.outbound.VolumePort
+import kotlinx.coroutines.yield
+
+/** Records every device call in order, so tests can assert execution order across ports. */
+class DeviceLog {
+    val calls = mutableListOf<String>()
+}
+
+class FakeVolume(
+    var current: Int = 50,
+    private val log: DeviceLog = DeviceLog(),
+    var ok: Boolean = true,
+) : VolumePort {
+    override suspend fun level(): Int {
+        val read = current
+        yield() // suspend between read and write, as a real device would: without the executor mutex, callers interleave
+        return read
+    }
+
+    override suspend fun setLevel(level: Int): Boolean {
+        log.calls += "volume:$level"
+        if (ok) current = level
+        return ok
+    }
+}
+
+class FakeLauncher(
+    var installed: Set<KnownApp> = setOf(KnownApp.YOUTUBE, KnownApp.NETFLIX),
+    private val log: DeviceLog = DeviceLog(),
+    var launchOk: Boolean = true,
+    var searchResult: SearchResult = SearchResult.SEARCHED,
+) : AppLauncherPort {
+    override suspend fun installedApps(): Set<KnownApp> = installed
+
+    override suspend fun launch(app: KnownApp): Boolean {
+        log.calls += "launch:$app"
+        return launchOk
+    }
+
+    override suspend fun search(
+        app: KnownApp,
+        query: String,
+    ): SearchResult {
+        log.calls += "search:$app:$query"
+        return searchResult
+    }
+}
+
+class FakeMedia(
+    private val log: DeviceLog = DeviceLog(),
+    var ok: Boolean = true,
+) : MediaPort {
+    override suspend fun send(action: MediaAction): Boolean {
+        log.calls += "media:$action"
+        return ok
+    }
+}
+
+class FakeTimer(
+    private val log: DeviceLog = DeviceLog(),
+) : TimerPort {
+    override suspend fun schedule(minutes: Int): Boolean {
+        log.calls += "timer:$minutes"
+        return true
+    }
+}
+
+class FakeOverlay : OverlayPort {
+    val shown = mutableListOf<String>()
+
+    override suspend fun show(text: String) {
+        shown += text
+    }
+}
+
+class InMemoryStorage : StoragePort {
+    var failReads = 0
+    var failWrites = false
+
+    val macroMap = linkedMapOf<String, Macro>()
+    val devices = mutableListOf<PairedDevice>()
+
+    override suspend fun macros(): List<Macro> = macroMap.values.toList()
+
+    override suspend fun saveMacro(macro: Macro) {
+        check(!failWrites) { "disk full" }
+        macroMap[macro.name] = macro
+    }
+
+    override suspend fun deleteMacro(name: String): Boolean = macroMap.remove(name) != null
+
+    override suspend fun pairedDevices(): List<PairedDevice> {
+        if (failReads > 0) {
+            failReads--
+            error("io error")
+        }
+        return devices.toList()
+    }
+
+    override suspend fun savePairedDevice(device: PairedDevice) {
+        check(!failWrites) { "disk full" }
+        devices += device
+    }
+}
+
+class FakeClock(
+    var now: Long = 1_000_000L,
+) : Clock {
+    override fun nowMillis(): Long = now
+}
+
+class FixedSecrets(
+    var pin: String = "123456",
+    var token: String = "a".repeat(64),
+) : SecretGenerator {
+    override fun pin(length: Int): String = pin
+
+    override fun token(bytes: Int): String = token
+}
+
+class FakeInterpreter(
+    var answer: Interpretation,
+    var online: Boolean = true,
+) : InterpreterPort {
+    var calls = 0
+
+    override suspend fun interpret(
+        text: String,
+        available: AvailableActions,
+    ): Interpretation {
+        calls++
+        return answer
+    }
+
+    override suspend fun isOnline(): Boolean = online
+}
+
+val allApps = AvailableActions(KnownApp.entries.toSet(), setOf("mode film"))

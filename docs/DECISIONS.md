@@ -35,3 +35,15 @@ Format : contexte → décision → conséquences.
 
 - **Contexte** : le prompt propose `qwen2.5:3b` ; `qwen3.5:4b` est déjà présent sur le PC.
 - **Décision** : `qwen2.5:3b` par défaut (rapide, tool calling fiable) ; l'éval compare les deux.
+
+## ADR-007 — Appairage : démarrage réservé au projecteur, PIN brûlé après 5 erreurs
+
+- **Contexte** : un PIN à 6 chiffres résiste mal à la force brute si un client peut générer des PIN à volonté.
+- **Décision** : `startPairing()` n'est appelé que par l'UI du projecteur (aucune route HTTP). Cinq PIN faux détruisent le défi ; PIN à usage unique, valable 2 min ; comparaison en temps constant ; seul le SHA-256 du jeton (256 bits) est stocké. L'UI masque le PIN passé `expiresAtMillis`.
+- **Conséquences** : un attaquant a au plus 5 essais par code affiché volontairement par l'utilisateur.
+
+## ADR-008 — Pannes d'infrastructure converties en valeurs dans le domaine
+
+- **Contexte** : un adaptateur peut lever une exception (DataStore, audio, réseau).
+- **Décision** : les cas d'usage appellent les ports via `safely`, qui transforme l'exception en valeur de repli (jamais d'estimation dangereuse : un volume illisible fait échouer « plus fort » au lieu de supposer 50 %). L'annulation de coroutine est toujours propagée.
+- **Conséquences** : la couche HTTP ne voit jamais d'exception métier ; chaque échec donne un `Feedback` en français.

@@ -1,0 +1,18 @@
+package dev.vizyovoice.domain.model
+
+/** Business bounds, in one place so validators, tool schemas and docs agree. */
+object Limits {
+    val VOLUME = 0..100
+    const val MAX_VOLUME_DELTA = 30
+    val SLEEP_MINUTES = 1..240
+    const val MAX_MESSAGE_LENGTH = 200
+    const val MAX_QUERY_LENGTH = 100
+    const val MAX_COMMANDS_PER_UTTERANCE = 5
+    const val MAX_UTTERANCE_LENGTH = 300
+    const val MAX_MACRO_NAME_LENGTH = 40
+    const val MAX_COMMANDS_PER_MACRO = 10
+    const val PIN_LENGTH = 6
+    const val PIN_VALIDITY_MILLIS = 2 * 60 * 1000L
+    const val MAX_PIN_ATTEMPTS = 5
+    const val TOKEN_BYTES = 32
+}

@@ -1,0 +1,76 @@
+package dev.vizyovoice.domain.error
+
+import dev.vizyovoice.domain.model.KnownApp
+import dev.vizyovoice.domain.model.Limits
+
+/** Business errors, each with a clear French message for the user. */
+sealed class DomainError(
+    val message: String,
+) {
+    data object EmptyUtterance : DomainError("Je n'ai rien entendu.")
+
+    data object UtteranceTooLong : DomainError("La phrase est trop longue (${Limits.MAX_UTTERANCE_LENGTH} caractères maximum).")
+
+    data object NotUnderstood : DomainError("Je n'ai pas compris la demande.")
+
+    data object AssistantUnavailable : DomainError("L'assistant est indisponible pour le moment.")
+
+    data class TooManyCommands(
+        val count: Int,
+    ) : DomainError("Trop d'actions dans une seule phrase ($count, maximum ${Limits.MAX_COMMANDS_PER_UTTERANCE}).")
+
+    data class VolumeOutOfRange(
+        val level: Int,
+    ) : DomainError("Le volume doit être entre ${Limits.VOLUME.first} et ${Limits.VOLUME.last} % (reçu : $level).")
+
+    data class VolumeDeltaOutOfRange(
+        val delta: Int,
+    ) : DomainError("La variation de volume doit être entre 1 et ${Limits.MAX_VOLUME_DELTA} points (reçu : $delta).")
+
+    data class SleepTimerOutOfRange(
+        val minutes: Int,
+    ) : DomainError("Le minuteur doit être entre ${Limits.SLEEP_MINUTES.first} et ${Limits.SLEEP_MINUTES.last} minutes (reçu : $minutes).")
+
+    data object MessageBlank : DomainError("Le message à afficher est vide.")
+
+    data class MessageTooLong(
+        val length: Int,
+    ) : DomainError("Le message est trop long ($length caractères, maximum ${Limits.MAX_MESSAGE_LENGTH}).")
+
+    data object QueryBlank : DomainError("La recherche est vide.")
+
+    data class QueryTooLong(
+        val length: Int,
+    ) : DomainError("La recherche est trop longue ($length caractères, maximum ${Limits.MAX_QUERY_LENGTH}).")
+
+    data class AppNotInstalled(
+        val app: KnownApp,
+    ) : DomainError("${app.label} n'est pas installée sur le projecteur.")
+
+    data class UnknownMacro(
+        val name: String,
+    ) : DomainError("La macro « $name » n'existe pas.")
+
+    data object MacroNameInvalid :
+        DomainError("Le nom de la macro doit faire entre 1 et ${Limits.MAX_MACRO_NAME_LENGTH} caractères.")
+
+    data class MacroSizeInvalid(
+        val count: Int,
+    ) : DomainError("Une macro contient entre 1 et ${Limits.MAX_COMMANDS_PER_MACRO} actions (reçu : $count).")
+
+    data object NestedMacro : DomainError("Une macro ne peut pas lancer une autre macro.")
+
+    data object StorageUnavailable : DomainError("Le stockage du projecteur est indisponible.")
+
+    data class ExecutionFailed(
+        val action: String,
+    ) : DomainError("Échec de l'action : $action.")
+
+    data object NoPairingInProgress : DomainError("Aucun appairage en cours : affichez un code sur le projecteur.")
+
+    data object PinExpired : DomainError("Le code a expiré : affichez-en un nouveau sur le projecteur.")
+
+    data object InvalidPin : DomainError("Code incorrect.")
+
+    data object PairingLocked : DomainError("Trop d'essais : affichez un nouveau code sur le projecteur.")
+}

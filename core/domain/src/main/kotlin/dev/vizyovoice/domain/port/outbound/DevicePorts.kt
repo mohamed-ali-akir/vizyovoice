@@ -1,0 +1,59 @@
+package dev.vizyovoice.domain.port.outbound
+
+import dev.vizyovoice.domain.model.KnownApp
+import dev.vizyovoice.domain.model.MediaAction
+
+/**
+ * Device-side ports. Implementations return false (or [SearchResult.Failed]) instead of throwing
+ * when the device refuses an action.
+ */
+interface VolumePort {
+    /** Current music volume in percent (0..100). */
+    suspend fun level(): Int
+
+    suspend fun setLevel(level: Int): Boolean
+}
+
+interface AppLauncherPort {
+    /** Known apps actually installed on the projector (whitelist). */
+    suspend fun installedApps(): Set<KnownApp>
+
+    suspend fun launch(app: KnownApp): Boolean
+
+    suspend fun search(
+        app: KnownApp,
+        query: String,
+    ): SearchResult
+}
+
+enum class SearchResult {
+    /** The app opened directly on the search results. */
+    SEARCHED,
+
+    /** No search deep link: the app was only launched. */
+    LAUNCHED_ONLY,
+    FAILED,
+}
+
+interface MediaPort {
+    suspend fun send(action: MediaAction): Boolean
+}
+
+interface OverlayPort {
+    suspend fun show(text: String)
+}
+
+interface TimerPort {
+    suspend fun schedule(minutes: Int): Boolean
+}
+
+interface Clock {
+    fun nowMillis(): Long
+}
+
+/** Source of secrets, injectable for deterministic tests. */
+interface SecretGenerator {
+    fun pin(length: Int): String
+
+    fun token(bytes: Int): String
+}
