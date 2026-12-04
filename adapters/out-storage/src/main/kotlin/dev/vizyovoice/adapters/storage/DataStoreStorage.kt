@@ -66,7 +66,10 @@ class DataStoreStorage internal constructor(
         transform: (List<T>) -> List<T>,
     ) {
         store.edit { prefs ->
-            val current = prefs[key]?.let { decode(serializer, it) } ?: emptyList()
+            val raw = prefs[key]
+            // Rewriting a list we cannot decode would erase every macro or paired phone in it: refuse instead.
+            // The use case turns the exception into StorageUnavailable.
+            val current = if (raw == null) emptyList() else checkNotNull(decode(serializer, raw)) { "unreadable stored list: $key" }
             prefs[key] = json.encodeToString(serializer, transform(current))
         }
     }
