@@ -10,13 +10,13 @@ Conçu pour un Metronic Vizyo (AOSP Android 11, 1 Go de RAM, télécommande D-pa
 
 ## Points techniques
 
-- **Architecture hexagonale stricte** : domaine en Kotlin pur, entouré de cinq adaptateurs. Un test Konsist casse le build si le domaine importe Android, Ktor ou un adaptateur.
+- **Architecture hexagonale stricte** : domaine en Kotlin pur, entouré de six adaptateurs. Un test Konsist casse le build si le domaine importe Android, Ktor ou un adaptateur.
 - **Chaîne de responsabilité** pour l'interprétation : Ollama (tool calling, délai de 2,5 s), puis repli sur les règles.
 - **Erreurs métier en valeurs** (`sealed class` + `Outcome`) : aucune exception métier, et chaque échec est expliqué en français.
 - **Sécurité réseau** : appairage par PIN, jeton de 256 bits, filtre d'IP privées, 10 requêtes/s par client, jeton jamais journalisé (testé).
 - **Testé sur l'appareil réel** : volume, lancement d'applis, overlay, minuteur de veille et démarrage au boot vérifiés sur le projecteur (voir [docs/DEVICE.md](docs/DEVICE.md)). Cela a permis de trouver et contourner un gestionnaire d'arrière-plan de la ROM qui bloquait le service sans aucun log.
-- **Qualité outillée** : 346 tests (JUnit 5, Kotest, MockK, Turbine, `testApplication`, `MockEngine`), couverture du domaine imposée à 80 % minimum par Kover (98,8 % mesurés), detekt, ktlint, CI GitHub Actions.
-- **Choix mesurés** : un jeu de 50 phrases réelles compare les interpréteurs. Le modèle par défaut a été choisi sur ces chiffres (voir [Mesures](#mesures)).
+- **Qualité outillée** : 370 tests (JUnit 5, Kotest, MockK, Turbine, `testApplication`, `MockEngine`), couverture du domaine imposée à 80 % minimum par Kover (98,7 % mesurés), detekt, ktlint, CI GitHub Actions.
+- **Choix mesurés** : un jeu de 54 phrases réelles compare les interpréteurs. Le modèle par défaut a été choisi sur ces chiffres (voir [Mesures](#mesures)).
 
 ## Architecture
 
@@ -31,11 +31,13 @@ flowchart LR
         Rules[out-llm-rules]
         Android[out-android]
         Storage[out-storage]
+        YouTube[out-youtube]
         HTTP --> Domain
         Domain --> Ollama
         Domain --> Rules
         Domain --> Android
         Domain --> Storage
+        Domain --> YouTube
     end
 
     Ollama -- "/api/chat + tools" --> PC[("Ollama<br/>sur le PC")]
@@ -55,7 +57,8 @@ Le détail (modules, ports, flux complet d'une phrase, sécurité) se trouve dan
 |---|---|
 | « monte le son », « mets le son à 40 », « coupe le son » | Volume |
 | « lance YouTube », « ouvre Netflix », « lance Kodi » | Lancement d'appli (si installée) |
-| « cherche recette de crêpes sur YouTube » | Recherche YouTube |
+| « lance la dernière vidéo de MrBeast », « mets une vidéo de chats » | Lecture directe d'une vidéo YouTube |
+| « cherche recette de crêpes sur YouTube » | Page de résultats YouTube |
 | « pause », « reprends », « avance », « recule » | Touches média |
 | « éteins dans 30 minutes » | Minuteur de veille : pause, puis verrouillage de l'écran |
 | « mode film », « je vais dormir » | Macro (suite de commandes enregistrée) |
@@ -169,18 +172,19 @@ Toutes les routes sauf `/v1/pair` exigent `Authorization: Bearer <token>`.
 ./gradlew :eval:run
 ```
 
-La dernière commande lit `eval/utterances.csv` (50 phrases et commandes attendues). Elle interroge les règles, puis chaque modèle Ollama joignable (`OLLAMA_URL`, `EVAL_MODELS`), et écrit [eval/REPORT.md](eval/REPORT.md).
+La dernière commande lit `eval/utterances.csv` (54 phrases et commandes attendues). Elle interroge les règles, puis chaque modèle Ollama joignable (`OLLAMA_URL`, `EVAL_MODELS`), et écrit [eval/REPORT.md](eval/REPORT.md).
 
 ## Mesures
 
-Précision sur les 50 phrases du jeu d'évaluation, latence mesurée sur le PC de développement avec le modèle déjà chargé :
+Précision sur les 54 phrases du jeu d'évaluation, latence mesurée sur le PC de développement avec le modèle déjà chargé :
 
 | Interpréteur | Précision | Latence moyenne | p95 |
 |---|---:|---:|---:|
-| Règles seules (hors ligne) | 80 % | 0,1 ms | 0,1 ms |
-| `qwen2.5:3b` puis règles | 74 % | 258 ms | 454 ms |
-| `qwen3.5:4b` puis règles, raisonnement actif | 86 % | 1 813 ms | 2 506 ms |
-| **`qwen3.5:4b` puis règles, `think: false` (défaut)** | **90 %** | **628 ms** | **1 020 ms** |
+| Règles seules (hors ligne) | 81,5 % | 0,1 ms | 0,1 ms |
+| `qwen2.5:3b` puis règles | 70,4 % | 350 ms | 658 ms |
+| **`qwen3.5:4b` puis règles, `think: false` (défaut)** | **90,7 %** | **936 ms** | **1 452 ms** |
+
+Une phrase compte comme réussie si le projecteur exécuterait exactement les actions attendues : un « lance YouTube » ajouté devant une recherche ou une lecture YouTube ne change rien à l'écran et n'est pas compté comme une erreur. Le raisonnement actif de `qwen3.5:4b` (86 %, 1,8 s en moyenne sur les 50 premières phrases) a été écarté (ADR-006).
 
 Les règles échouent sur les phrases libres (« on se regarde des vidéos de chats », « c'est trop fort »). Le LLM les comprend.
 
@@ -189,12 +193,14 @@ Les règles échouent sur les phrases libres (« on se regarde des vidéos de ch
 | RAM de VizyoHub, build release (`dumpsys meminfo`, PSS total) | **69 Mo** (objectif < 80 Mo ; build debug : 100 Mo) |
 | « mets le son à 30 et lance youtube », de la requête à la réponse | 1,85 s |
 | « pause » | 1,0 s |
+| « lance la dernière vidéo de MrBeast », jusqu'au lancement de la lecture | 3,6 s |
 | Taille des APK | VizyoHub 40 Mo (release), VizyoRemote 30 Mo (debug), non minifiés |
 
 ## Limites connues
 
 - **Extinction** : une appli non système ne peut pas éteindre le projecteur. Le minuteur met la vidéo en pause puis verrouille l'écran (`GLOBAL_ACTION_LOCK_SCREEN`). Sur le Vizyo, cela met l'appareil en veille complète. Il faut pour cela le service d'accessibilité.
 - **ROM Allwinner** : le gestionnaire d'arrière-plan AWBMS est contourné par une API privée du constructeur (ADR-010). Une mise à jour de la ROM pourrait casser ce contournement.
+- **Lecture YouTube sans clé d'API** : la vidéo est trouvée en lisant la page de résultats et le flux RSS public de la chaîne (ADR-011). Si YouTube change sa page, la commande retombe sur la page de résultats de recherche. Une publicité peut précéder la vidéo.
 - **Recherche Netflix** : aucun deep link de recherche fiable. « Cherche X sur Netflix » lance Netflix et l'indique dans le message.
 - **Overlay** : la permission `SYSTEM_ALERT_WINDOW` s'accorde par ADB. Sans elle, le retour s'affiche dans un Toast.
 - **HTTP en clair sur le réseau local** : le jeton Bearer circule sans TLS. Le risque est limité à un réseau domestique de confiance (filtre d'IP privées).

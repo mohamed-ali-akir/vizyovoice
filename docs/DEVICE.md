@@ -81,6 +81,7 @@ Le minuteur appelle `GLOBAL_ACTION_LOCK_SCREEN`. Sur ce projecteur, cette action
 | Volume (`STREAM_MUSIC`) | OK : 100 → 30 → 40 → 25 %, relu par `/v1/status` |
 | Lancement YouTube, Kodi | OK : l'appli passe au premier plan (`mResumedActivity`) |
 | Touches média (pause) | OK |
+| Lecture directe YouTube | OK : « lance la dernière vidéo de MrBeast » ouvre la dernière vidéo de la chaîne (3,6 s), « mets une vidéo de chats » lance la première vidéo trouvée. Une pub YouTube peut passer avant. |
 | Overlay de retour | OK : bulle « Volume 30 %, YouTube lancé » en bas de l'écran |
 | Refus du domaine | OK : volume 140 → HTTP 422 `volume_out_of_range` |
 | Minuteur de veille (1 min) | OK : le projecteur passe en veille après 60 s |

@@ -21,11 +21,13 @@ flowchart LR
         Rules["out-llm-rules"]
         Android["out-android<br/>volume, applis, médias,<br/>overlay, minuteur"]
         Store["out-storage<br/>DataStore"]
+        YT["out-youtube<br/>page de résultats + RSS"]
         HTTP --> UC
         UC -. InterpreterPort .-> Ollama
         UC -. InterpreterPort .-> Rules
         Exe -. ports matériels .-> Android
         UC -. StoragePort .-> Store
+        Exe -. VideoFinderPort .-> YT
     end
 
     PC[("Ollama sur le PC<br/>qwen3.5:4b")]
@@ -43,6 +45,7 @@ flowchart LR
 | `:adapters:out-llm-ollama` | Kotlin/JVM | `InterpreterPort` par tool calling sur `/api/chat` | domain |
 | `:adapters:out-llm-rules` | Kotlin/JVM | `InterpreterPort` à règles en français (repli hors ligne) | domain |
 | `:adapters:out-storage` | Kotlin/JVM | `StoragePort` et réglages sur DataStore Preferences | domain |
+| `:adapters:out-youtube` | Kotlin/JVM | `VideoFinderPort` : trouve une vidéo YouTube sans clé d'API (page de résultats, flux RSS de la chaîne) | domain |
 | `:adapters:out-android` | Android library | Volume, lancement d'applis, médias, overlay, minuteur de veille | domain |
 | `:app-projector` | Android app (minSdk 30) | VizyoHub : composition Koin, service foreground, UI Compose TV | domain + tous les adaptateurs |
 | `:app-remote` | Android app (minSdk 26) | VizyoRemote : micro, boutons, macros, appairage | contracts seulement |
@@ -58,10 +61,11 @@ flowchart LR
 |---|---|
 | `InterpreterPort` | `OllamaInterpreter`, `RulesInterpreter`, chaînés par `FallbackInterpreter` |
 | `VolumePort` | `AndroidVolume` (`AudioManager`, `STREAM_MUSIC`) |
-| `AppLauncherPort` | `AndroidAppLauncher` (`getLaunchIntentForPackage`, recherche YouTube par URL) |
+| `AppLauncherPort` | `AndroidAppLauncher` (`getLaunchIntentForPackage`, recherche et lecture YouTube par URL) |
 | `MediaPort` | `AndroidMedia` (`dispatchMediaKeyEvent`) |
 | `OverlayPort` | `AndroidOverlay` (`TYPE_APPLICATION_OVERLAY`, repli sur un Toast) |
 | `TimerPort` | `AccessibilitySleepTimer` (`GLOBAL_ACTION_LOCK_SCREEN`) |
+| `VideoFinderPort` | `YouTubeVideoFinder` (Ktor client, délai de 6 s, `null` en cas d'échec) |
 | `StoragePort` | `DataStoreStorage` |
 | `Clock`, `SecretGenerator` | horloge système, `SecureRandom` |
 
@@ -90,6 +94,7 @@ sequenceDiagram
         D->>L: interpret(text)
         L-->>D: commandes (offline = true)
     end
+    D->>D: CommandPlan : retire un lancement d'appli rendu inutile par une recherche ou une lecture
     D->>D: CommandValidator : bornes, liste blanche, ≤ 5 commandes
     D->>A: exécution dans l'ordre (mutex)
     A-->>D: résultat de chaque commande
