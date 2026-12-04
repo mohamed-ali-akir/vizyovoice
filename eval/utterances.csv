@@ -52,3 +52,8 @@ raconte-moi une blague;none
 appelle maman;none
 quelle heure est-il;none
 commande une pizza;none
+# Direct playback (4)
+lance la dernière vidéo de MrBeast;play_latest:MrBeast
+mets la nouvelle vidéo de Squeezie;play_latest:Squeezie
+mets une vidéo de chats;play_video:chats
+lance une vidéo de recette de crêpes sur youtube;play_video:recette de crêpes
