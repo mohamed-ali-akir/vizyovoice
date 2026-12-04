@@ -7,13 +7,23 @@ import dev.vizyovoice.domain.model.KnownApp
  * This is the only place where package names live; the manifest <queries> must list the same ones.
  */
 object KnownPackages {
+    /** SmartTube builds, newest naming first. It plays YouTube without ads and opens the same youtube.com links. */
+    private val SMARTTUBE =
+        listOf(
+            "org.smarttube.stable",
+            "org.smarttube.beta",
+            "com.teamsmart.videomanager.tv",
+            "com.liskovsoft.smarttubetv.beta",
+            "com.liskovsoft.smarttubetv",
+        )
+
+    /** YouTube actions go to SmartTube when it is installed (ADR-014), to the official app otherwise. */
     val byApp: Map<KnownApp, List<String>> =
         mapOf(
-            KnownApp.YOUTUBE to listOf("com.google.android.youtube.tv", "com.google.android.youtube"),
+            KnownApp.YOUTUBE to SMARTTUBE + listOf("com.google.android.youtube.tv", "com.google.android.youtube"),
             KnownApp.NETFLIX to listOf("com.netflix.ninja", "com.netflix.mediaclient"),
             KnownApp.KODI to listOf("org.xbmc.kodi"),
-            KnownApp.SMARTTUBE to
-                listOf("com.teamsmart.videomanager.tv", "com.liskovsoft.smarttubetv.beta", "com.liskovsoft.smarttubetv"),
+            KnownApp.SMARTTUBE to SMARTTUBE,
         )
 
     /** First package of [app] accepted by [isLaunchable], or null. */

@@ -32,8 +32,11 @@ class PureHelpersTest {
     @Test
     fun `every known app has packages, TV build preferred`() {
         KnownApp.entries.forEach { KnownPackages.byApp[it].isNullOrEmpty() shouldBe false }
-        KnownPackages.resolve(KnownApp.YOUTUBE) { true } shouldBe "com.google.android.youtube.tv"
+        KnownPackages.resolve(KnownApp.YOUTUBE) { true } shouldBe "org.smarttube.stable"
+        KnownPackages.resolve(KnownApp.YOUTUBE) { !it.contains("smarttube") && !it.startsWith("com.teamsmart") } shouldBe
+            "com.google.android.youtube.tv"
         KnownPackages.resolve(KnownApp.YOUTUBE) { it == "com.google.android.youtube" } shouldBe "com.google.android.youtube"
+        KnownPackages.resolve(KnownApp.SMARTTUBE) { it == "org.smarttube.beta" } shouldBe "org.smarttube.beta"
         KnownPackages.resolve(KnownApp.KODI) { false } shouldBe null
     }
 
