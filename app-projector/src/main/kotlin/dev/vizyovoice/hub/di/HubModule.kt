@@ -1,10 +1,10 @@
 package dev.vizyovoice.hub.di
 
+import dev.vizyovoice.adapters.android.AccessibilitySleepTimer
 import dev.vizyovoice.adapters.android.AndroidAppLauncher
 import dev.vizyovoice.adapters.android.AndroidMedia
 import dev.vizyovoice.adapters.android.AndroidOverlay
 import dev.vizyovoice.adapters.android.AndroidVolume
-import dev.vizyovoice.adapters.android.UnavailableSleepTimer
 import dev.vizyovoice.adapters.http.HttpDependencies
 import dev.vizyovoice.adapters.http.HttpSecurity
 import dev.vizyovoice.adapters.http.VizyoHttpServer
@@ -13,6 +13,7 @@ import dev.vizyovoice.adapters.ollama.OllamaInterpreter
 import dev.vizyovoice.adapters.rules.RulesInterpreter
 import dev.vizyovoice.adapters.storage.DataStoreStorage
 import dev.vizyovoice.adapters.storage.SettingsStore
+import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.port.inbound.ExecuteCommand
 import dev.vizyovoice.domain.port.inbound.GetStatus
 import dev.vizyovoice.domain.port.inbound.HandleUtterance
@@ -68,7 +69,10 @@ fun hubModule(version: String) =
         single<AppLauncherPort> { AndroidAppLauncher(androidContext()) }
         single<MediaPort> { AndroidMedia(androidContext()) }
         single<OverlayPort> { AndroidOverlay(androidContext()) }
-        single<TimerPort> { UnavailableSleepTimer() }
+        single<TimerPort> {
+            val media = get<MediaPort>()
+            AccessibilitySleepTimer(scope = get(), beforeLock = { media.send(MediaAction.PAUSE) })
+        }
         single<Clock> { SystemClock }
         single<SecretGenerator> { SecureSecretGenerator() }
         single {
