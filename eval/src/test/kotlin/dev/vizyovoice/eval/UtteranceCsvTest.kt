@@ -86,8 +86,8 @@ class UtteranceCsvTest {
     }
 
     @Test
-    fun `the committed evaluation set has 54 valid cases`() {
+    fun `the committed evaluation set has 62 valid cases`() {
         val csv = File("utterances.csv")
-        UtteranceCsv.parse(csv.readLines(Charsets.UTF_8)).size shouldBe 54
+        UtteranceCsv.parse(csv.readLines(Charsets.UTF_8)).size shouldBe 62
     }
 }

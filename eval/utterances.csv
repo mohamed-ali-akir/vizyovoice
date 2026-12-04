@@ -57,3 +57,12 @@ lance la dernière vidéo de MrBeast;play_latest:MrBeast
 mets la nouvelle vidéo de Squeezie;play_latest:Squeezie
 mets une vidéo de chats;play_video:chats
 lance une vidéo de recette de crêpes sur youtube;play_video:recette de crêpes
+# Exact volume and seeking (8)
+monte le son à 70;set_volume:70
+baisse le son à 10;set_volume:10
+monte le son de 50;adjust_volume:+50
+mets la vidéo à 10 minutes;seek_to:600
+va à 1 heure 20;seek_to:4800
+avance de 2 minutes;seek_by:+120
+recule de 30 secondes;seek_by:-30
+reviens au début de la vidéo;seek_to:0
