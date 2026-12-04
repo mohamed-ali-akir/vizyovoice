@@ -12,6 +12,7 @@
     <string name="home_ai_offline">IA hors ligne : mode règles</string>
     <string name="home_last_feedback">Dernière action : %1$s</string>
     <string name="home_overlay_missing">Overlay non autorisé : adb shell appops set dev.vizyovoice.hub SYSTEM_ALERT_WINDOW allow</string>
+    <string name="home_sleep_timer_missing">Minuteur de veille inactif : activez « VizyoVoice — minuteur de veille » dans Paramètres → Accessibilité.</string>
     <string name="home_pair">Appairer un téléphone</string>
     <string name="home_settings">Réglages de l\'IA</string>
     <string name="pair_title">Code d\'appairage</string>
