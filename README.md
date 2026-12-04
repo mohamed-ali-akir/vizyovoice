@@ -141,7 +141,13 @@ Android peut désactiver ce service à une mise à jour de l'APK : le réactiver
 adb shell cmd notification allow_listener dev.vizyovoice.hub/dev.vizyovoice.adapters.android.MediaSessionAccess
 ```
 
-7. Lancer VizyoHub une fois. Il redémarre ensuite seul à chaque allumage (`BOOT_COMPLETED`).
+7. Facultatif, pour regarder YouTube sans publicité : installer [SmartTube](https://github.com/yuliskov/SmartTube/releases) (APK `armeabi-v7a` pour le Vizyo). VizyoVoice l'utilise alors pour toutes les commandes YouTube (ADR-014).
+
+```powershell
+adb install SmartTube_stable_32.80_armeabi-v7a.apk
+```
+
+8. Lancer VizyoHub une fois. Il redémarre ensuite seul à chaque allumage (`BOOT_COMPLETED`).
 
 > **Sécurité : désactivez le débogage ADB une fois l'installation terminée.** Tant qu'il est actif, n'importe quel appareil du réseau peut tenter de se connecter au projecteur sur le port 5555.
 
@@ -210,12 +216,13 @@ Les règles échouent sur les phrases libres (« on se regarde des vidéos de ch
 
 - **Extinction** : une appli non système ne peut pas éteindre le projecteur. Le minuteur met la vidéo en pause puis verrouille l'écran (`GLOBAL_ACTION_LOCK_SCREEN`). Sur le Vizyo, cela met l'appareil en veille complète. Il faut pour cela le service d'accessibilité.
 - **ROM Allwinner** : le gestionnaire d'arrière-plan AWBMS est contourné par une API privée du constructeur (ADR-010). Une mise à jour de la ROM pourrait casser ce contournement.
-- **Lecture YouTube sans clé d'API** : la vidéo est trouvée en lisant la page de résultats et le flux RSS public de la chaîne (ADR-011). Si YouTube change sa page, la commande retombe sur la page de résultats de recherche. Une publicité peut précéder la vidéo.
+- **Lecture YouTube sans clé d'API** : la vidéo est trouvée en lisant la page de résultats et le flux RSS public de la chaîne (ADR-011). Si YouTube change sa page, la commande retombe sur la page de résultats de recherche. Avec l'appli YouTube officielle, une publicité peut précéder la vidéo ; avec SmartTube, non.
 - **Recherche Netflix** : aucun deep link de recherche fiable. « Cherche X sur Netflix » lance Netflix et l'indique dans le message.
 - **Overlay** : la permission `SYSTEM_ALERT_WINDOW` s'accorde par ADB. Sans elle, le retour s'affiche dans un Toast.
 - **HTTP en clair sur le réseau local** : le jeton Bearer circule sans TLS. Le risque est limité à un réseau domestique de confiance (filtre d'IP privées).
 - **Jeton côté téléphone** : il est stocké dans le DataStore privé de l'appli, pas dans le Keystore, et il est exclu des sauvegardes.
-- **Position dans la vidéo** : impossible pendant une publicité YouTube (le lecteur refuse alors tout déplacement). Avancer au-delà d'une coupure publicitaire peut lancer une pub avant la reprise au bon endroit.
+- **SmartTube** : appli tierce qui va contre les conditions d'utilisation de YouTube. YouTube la casse parfois ; elle se met alors à jour d'elle-même. Elle reprend une vidéo déjà vue là où on l'avait laissée.
+- **Position dans la vidéo** : avec l'appli officielle, impossible pendant une publicité YouTube (le lecteur refuse alors tout déplacement). Avancer au-delà d'une coupure publicitaire peut lancer une pub avant la reprise au bon endroit.
 - **IA** : le PC doit être allumé, sinon les règles prennent le relais (« mode hors ligne » dans le retour).
 
 ## Licence et auteur

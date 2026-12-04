@@ -12,7 +12,7 @@ Relevés faits par ADB le 4 décembre 2026.
 | RAM totale | 932 Mo (`MemTotal: 954248 kB`), environ 420 Mo disponibles au repos | `adb shell cat /proc/meminfo` |
 | Écran | 1280 × 720, 160 dpi | `adb shell wm size`, `wm density` |
 | Type | Android TV (`android.software.leanback`, `android.hardware.type.television`) | `adb shell pm list features` |
-| YouTube | `com.google.android.youtube.tv` | `adb shell pm list packages -3` |
+| YouTube | `com.google.android.youtube.tv`, et SmartTube 32.80 (`org.smarttube.stable`, installé le 4 décembre 2026) | `adb shell pm list packages -3` |
 | Netflix | `com.netflix.mediaclient` (version mobile, pas `com.netflix.ninja`) | idem |
 | Kodi | `org.xbmc.kodi` | idem |
 | Autres applis tierces | Prime Video (`com.amazon.amazonvideo.livingroom`), WPS Office TV, AirScreen | idem |
@@ -83,6 +83,7 @@ Le minuteur appelle `GLOBAL_ACTION_LOCK_SCREEN`. Sur ce projecteur, cette action
 | Lancement YouTube, Kodi | OK : l'appli passe au premier plan (`mResumedActivity`) |
 | Touches média (pause) | OK |
 | Position dans la vidéo | OK par la session média de YouTube : « mets la vidéo à 3 minutes » → 3:00, « avance de 2 minutes » → 5:01, « recule de 1 minute » → 4:02, « avance » → +30 s, la lecture continue. La touche `MEDIA_FAST_FORWARD` mettait au contraire YouTube en pause. Pendant une pub, le lecteur n'accepte aucun déplacement (`actions` sans `ACTION_SEEK_TO`). |
+| SmartTube | OK : lecture directe sans publicité (« lance la dernière vidéo de MrBeast », 1,4 s), page de recherche, lancement. Sa session média accepte aussi `ACTION_SEEK_TO` : position, avance, recul, pause et reprise vérifiés. |
 | Volume exact | « monte le son à 70 » → 70 %, « baisse le son à 10 » → 10 %, « monte le son de 50 » → 60 %, en 0,1 à 0,3 s (règles, sans IA) |
 | Lecture directe YouTube | OK : « lance la dernière vidéo de MrBeast » ouvre la dernière vidéo de la chaîne (3,6 s), « mets une vidéo de chats » lance la première vidéo trouvée. Une pub YouTube peut passer avant. |
 | Overlay de retour | OK : bulle « Volume 30 %, YouTube lancé » en bas de l'écran |
