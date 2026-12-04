@@ -51,4 +51,12 @@ class PureHelpersTest {
     fun `youtube search link is url-encoded`() {
         SearchLinks.youtube("lofi hip hop & café") shouldBe "https://www.youtube.com/results?search_query=lofi+hip+hop+%26+caf%C3%A9"
     }
+
+    @Test
+    fun `watch links only accept real video ids`() {
+        SearchLinks.youtubeVideo("6C-xmYnZ_Rc") shouldBe "https://www.youtube.com/watch?v=6C-xmYnZ_Rc"
+        SearchLinks.youtubeVideo("6C-xmYnZ_Rc&list=x") shouldBe null
+        SearchLinks.youtubeVideo("../settings") shouldBe null
+        SearchLinks.youtubeVideo("") shouldBe null
+    }
 }

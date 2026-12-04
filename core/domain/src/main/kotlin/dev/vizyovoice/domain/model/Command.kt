@@ -38,6 +38,15 @@ sealed interface Command {
         val text: String,
     ) : Command
 
+    /**
+     * Plays one video directly on YouTube: the first result for [query], or with [latestFromChannel]
+     * the latest upload of the channel named [query] ("lance la dernière vidéo de MrBeast").
+     */
+    data class PlayVideo(
+        val query: String,
+        val latestFromChannel: Boolean = false,
+    ) : Command
+
     data class RunMacro(
         val name: String,
     ) : Command

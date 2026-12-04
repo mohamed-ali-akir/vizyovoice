@@ -7,6 +7,7 @@ import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.model.PairedDevice
 import dev.vizyovoice.domain.port.outbound.AppLauncherPort
 import dev.vizyovoice.domain.port.outbound.Clock
+import dev.vizyovoice.domain.port.outbound.FoundVideo
 import dev.vizyovoice.domain.port.outbound.Interpretation
 import dev.vizyovoice.domain.port.outbound.InterpreterPort
 import dev.vizyovoice.domain.port.outbound.MediaPort
@@ -15,6 +16,7 @@ import dev.vizyovoice.domain.port.outbound.SearchResult
 import dev.vizyovoice.domain.port.outbound.SecretGenerator
 import dev.vizyovoice.domain.port.outbound.StoragePort
 import dev.vizyovoice.domain.port.outbound.TimerPort
+import dev.vizyovoice.domain.port.outbound.VideoFinderPort
 import dev.vizyovoice.domain.port.outbound.VolumePort
 import kotlinx.coroutines.yield
 
@@ -48,6 +50,7 @@ class FakeLauncher(
     private val log: DeviceLog = DeviceLog(),
     var launchOk: Boolean = true,
     var searchResult: SearchResult = SearchResult.SEARCHED,
+    var playOk: Boolean = true,
 ) : AppLauncherPort {
     override suspend fun installedApps(): Set<KnownApp> = installed
 
@@ -62,6 +65,29 @@ class FakeLauncher(
     ): SearchResult {
         log.calls += "search:$app:$query"
         return searchResult
+    }
+
+    override suspend fun playVideo(
+        app: KnownApp,
+        videoId: String,
+    ): Boolean {
+        log.calls += "play:$app:$videoId"
+        return playOk
+    }
+}
+
+class FakeVideoFinder(
+    var found: FoundVideo? = null,
+    private val log: DeviceLog = DeviceLog(),
+    var crash: Boolean = false,
+) : VideoFinderPort {
+    override suspend fun find(
+        query: String,
+        latestFromChannel: Boolean,
+    ): FoundVideo? {
+        log.calls += "find:$query:${if (latestFromChannel) "latest" else "first"}"
+        if (crash) error("network down")
+        return found
     }
 }
 

@@ -88,6 +88,10 @@ class CommandValidator {
                     appError(command.app, available) ?: queryError(command.query)
                 }
 
+                is Command.PlayVideo -> {
+                    appError(KnownApp.YOUTUBE, available) ?: queryError(command.query)
+                }
+
                 is Command.Media -> {
                     null
                 }

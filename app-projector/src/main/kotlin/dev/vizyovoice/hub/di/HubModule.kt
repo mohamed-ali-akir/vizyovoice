@@ -14,6 +14,7 @@ import dev.vizyovoice.adapters.ollama.OllamaInterpreter
 import dev.vizyovoice.adapters.rules.RulesInterpreter
 import dev.vizyovoice.adapters.storage.DataStoreStorage
 import dev.vizyovoice.adapters.storage.SettingsStore
+import dev.vizyovoice.adapters.youtube.YouTubeVideoFinder
 import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.port.inbound.ExecuteCommand
 import dev.vizyovoice.domain.port.inbound.GetStatus
@@ -29,6 +30,7 @@ import dev.vizyovoice.domain.port.outbound.OverlayPort
 import dev.vizyovoice.domain.port.outbound.SecretGenerator
 import dev.vizyovoice.domain.port.outbound.StoragePort
 import dev.vizyovoice.domain.port.outbound.TimerPort
+import dev.vizyovoice.domain.port.outbound.VideoFinderPort
 import dev.vizyovoice.domain.port.outbound.VolumePort
 import dev.vizyovoice.domain.service.AvailableActionsProvider
 import dev.vizyovoice.domain.service.CommandExecutor
@@ -81,6 +83,7 @@ fun hubModule(version: String) =
             val media = get<MediaPort>()
             AccessibilitySleepTimer(scope = get(), beforeLock = { media.send(MediaAction.PAUSE) })
         }
+        single<VideoFinderPort> { YouTubeVideoFinder.create() }
         single<Clock> { SystemClock }
         single<SecretGenerator> { SecureSecretGenerator() }
         single {

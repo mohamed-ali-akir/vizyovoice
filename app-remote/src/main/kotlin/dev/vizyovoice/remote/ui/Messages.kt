@@ -76,6 +76,10 @@ fun CommandDto.describe(): UiText =
             UiText.Res(R.string.command_search, listOf(query, app.label()))
         }
 
+        is CommandDto.PlayVideo -> {
+            UiText.Res(if (latest) R.string.command_play_latest else R.string.command_play_video, listOf(query))
+        }
+
         is CommandDto.Media -> {
             UiText.Res(action.labelRes())
         }

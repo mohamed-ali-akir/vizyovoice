@@ -42,6 +42,32 @@ internal object SearchRule : ClauseRule {
     }
 }
 
+/**
+ * "lance la dernière vidéo de MrBeast" → latest upload of a channel;
+ * "mets une vidéo de chats", "joue des vidéos de cuisine sur YouTube" → first matching video.
+ */
+internal object PlayVideoRule : ClauseRule {
+    private const val PLAY = "(?:$START|joue|jouer|passe|passer|montre|montrer)(?: moi)?"
+    private const val ON_YOUTUBE = "(?: (?:sur|dans) you ?tube)?"
+
+    private val LATEST = Regex("(?:$PLAY )?(?:la )?(?:derniere|nouvelle) video (?:de |d )(?<query>.+?)$ON_YOUTUBE")
+    private val ANY = Regex("$PLAY (?:une|des|un peu de) videos? (?:de |d |sur |avec )?(?<query>.+?)$ON_YOUTUBE")
+
+    override fun parse(
+        clause: Clause,
+        available: AvailableActions,
+    ): Command? {
+        LATEST.matchEntire(clause.keys)?.groups?.get("query")?.let {
+            return Command.PlayVideo(clause.original(it.range), latestFromChannel = true)
+        }
+        return ANY
+            .matchEntire(clause.keys)
+            ?.groups
+            ?.get("query")
+            ?.let { Command.PlayVideo(clause.original(it.range)) }
+    }
+}
+
 /** "affiche bonne nuit à l'écran", "écris coucou" → on-screen message, with the user's own wording. */
 internal object ShowMessageRule : ClauseRule {
     private val PATTERN = Regex("(?:affiche|afficher|ecris|ecrire)(?: (?:le )?message)? (?<text>.+?)(?: (?:a|sur) l ecran)?")

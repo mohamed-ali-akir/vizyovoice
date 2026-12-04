@@ -34,7 +34,8 @@ class HandleUtteranceTest {
     private val validator = CommandValidator()
     private val hub = FeedbackHub(overlay)
     private val available = AvailableActionsProvider(launcher, storage)
-    private val pipeline = CommandPipeline(storage, validator, CommandExecutor(volume, launcher, media, timer, storage, validator), hub)
+    private val pipeline =
+        CommandPipeline(storage, validator, CommandExecutor(volume, launcher, media, timer, storage, validator, FakeVideoFinder()), hub)
     private val handle = HandleUtteranceService(interpreter, available, pipeline)
     private val execute = ExecuteCommandService(available, pipeline)
 
@@ -137,7 +138,7 @@ class HandleUtteranceTest {
                 object : dev.vizyovoice.domain.port.outbound.MediaPort {
                     override suspend fun send(action: MediaAction): Boolean = error("boom")
                 }
-            val executor = CommandExecutor(volume, launcher, crashingMedia, timer, storage, validator)
+            val executor = CommandExecutor(volume, launcher, crashingMedia, timer, storage, validator, FakeVideoFinder())
             val service = HandleUtteranceService(interpreter, available, CommandPipeline(storage, validator, executor, hub))
             understood(Command.Media(MediaAction.PLAY))
             service("lecture").error shouldBe DomainError.ExecutionFailed("lecture")
@@ -226,7 +227,7 @@ class HandleUtteranceTest {
                         return true
                     }
                 }
-            val executor = CommandExecutor(blind, launcher, media, timer, storage, validator)
+            val executor = CommandExecutor(blind, launcher, media, timer, storage, validator, FakeVideoFinder())
             val service = HandleUtteranceService(interpreter, available, CommandPipeline(storage, validator, executor, hub))
             understood(Command.AdjustVolume(10))
             service("plus fort").error shouldBe DomainError.ExecutionFailed("volume")

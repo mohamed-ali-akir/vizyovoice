@@ -24,6 +24,12 @@ interface AppLauncherPort {
         app: KnownApp,
         query: String,
     ): SearchResult
+
+    /** Opens [app] directly on the video [videoId] (playback starts). */
+    suspend fun playVideo(
+        app: KnownApp,
+        videoId: String,
+    ): Boolean
 }
 
 enum class SearchResult {

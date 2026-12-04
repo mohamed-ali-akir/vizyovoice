@@ -4,13 +4,16 @@ import dev.vizyovoice.domain.error.DomainError
 import dev.vizyovoice.domain.error.Outcome
 import dev.vizyovoice.domain.model.AvailableActions
 import dev.vizyovoice.domain.model.Command
+import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.port.outbound.AppLauncherPort
+import dev.vizyovoice.domain.port.outbound.FoundVideo
 import dev.vizyovoice.domain.port.outbound.MediaPort
 import dev.vizyovoice.domain.port.outbound.SearchResult
 import dev.vizyovoice.domain.port.outbound.StoragePort
 import dev.vizyovoice.domain.port.outbound.TimerPort
+import dev.vizyovoice.domain.port.outbound.VideoFinderPort
 import dev.vizyovoice.domain.port.outbound.VolumePort
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,6 +36,7 @@ class CommandExecutor(
     private val timer: TimerPort,
     private val storage: StoragePort,
     private val validator: CommandValidator,
+    private val finder: VideoFinderPort,
 ) {
     private val mutex = Mutex()
 
@@ -90,6 +94,10 @@ class CommandExecutor(
                 search(command)
             }
 
+            is Command.PlayVideo -> {
+                playVideo(command)
+            }
+
             is Command.Media -> {
                 done(safely(false) { media.send(command.action) }, command.action.phrase(), command)
             }
@@ -120,6 +128,20 @@ class CommandExecutor(
             SearchResult.SEARCHED -> Step.Done("Recherche « $query » sur ${command.app.label}")
             SearchResult.LAUNCHED_ONLY -> Step.Done("${command.app.label} lancé (recherche non disponible)")
             SearchResult.FAILED -> Step.Failed(DomainError.ExecutionFailed("recherche sur ${command.app.label}"))
+        }
+    }
+
+    private suspend fun playVideo(command: Command.PlayVideo): Step {
+        val query = command.query.trim()
+        val video = safely<FoundVideo?>(null) { finder.find(query, command.latestFromChannel) }
+        if (video != null && safely(false) { launcher.playVideo(KnownApp.YOUTUBE, video.id) }) {
+            return Step.Done("Lecture : ${video.title.trim().take(MAX_TITLE_LENGTH)}")
+        }
+        // Nothing found, or the video would not open: the search page still beats doing nothing.
+        return when (safely(SearchResult.FAILED) { launcher.search(KnownApp.YOUTUBE, query) }) {
+            SearchResult.SEARCHED -> Step.Done("Vidéo introuvable, recherche « $query » ouverte")
+            SearchResult.LAUNCHED_ONLY -> Step.Done("YouTube lancé (vidéo introuvable)")
+            SearchResult.FAILED -> Step.Failed(DomainError.ExecutionFailed(command.describe()))
         }
     }
 
@@ -169,6 +191,7 @@ class CommandExecutor(
 
     private companion object {
         const val MAX_LEVEL = 100
+        const val MAX_TITLE_LENGTH = 80
     }
 }
 
@@ -185,6 +208,7 @@ internal fun Command.describe(): String =
         is Command.SetVolume, is Command.AdjustVolume -> "volume"
         is Command.LaunchApp -> "lancement de ${app.label}"
         is Command.Search -> "recherche sur ${app.label}"
+        is Command.PlayVideo -> "lecture d'une vidéo YouTube"
         is Command.Media -> action.phrase().lowercase()
         is Command.SleepTimer -> "minuteur de veille"
         is Command.ShowMessage -> "message"

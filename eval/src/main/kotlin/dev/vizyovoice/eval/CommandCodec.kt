@@ -28,6 +28,8 @@ object CommandCodec {
             "adjust_volume" -> Command.AdjustVolume(argument.toInt())
             "launch_app" -> Command.LaunchApp(KnownApp.valueOf(argument))
             "search" -> parseSearch(argument)
+            "play_video" -> Command.PlayVideo(argument)
+            "play_latest" -> Command.PlayVideo(argument, latestFromChannel = true)
             "media" -> Command.Media(MediaAction.valueOf(argument))
             "sleep_timer" -> Command.SleepTimer(argument.toInt())
             "show_message" -> Command.ShowMessage(argument)
@@ -42,6 +44,7 @@ object CommandCodec {
             is Command.AdjustVolume -> "adjust_volume:${if (command.delta > 0) "+" else ""}${command.delta}"
             is Command.LaunchApp -> "launch_app:${command.app.name}"
             is Command.Search -> "search:${command.app.name}:${command.query}"
+            is Command.PlayVideo -> "${if (command.latestFromChannel) "play_latest" else "play_video"}:${command.query}"
             is Command.Media -> "media:${command.action.name}"
             is Command.SleepTimer -> "sleep_timer:${command.minutes}"
             is Command.ShowMessage -> "show_message:${command.text}"

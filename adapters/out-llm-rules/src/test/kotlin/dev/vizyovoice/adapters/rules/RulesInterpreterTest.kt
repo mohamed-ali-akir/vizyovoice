@@ -5,6 +5,7 @@ import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.Command.AdjustVolume
 import dev.vizyovoice.domain.model.Command.LaunchApp
 import dev.vizyovoice.domain.model.Command.Media
+import dev.vizyovoice.domain.model.Command.PlayVideo
 import dev.vizyovoice.domain.model.Command.RunMacro
 import dev.vizyovoice.domain.model.Command.Search
 import dev.vizyovoice.domain.model.Command.SetVolume
@@ -131,6 +132,16 @@ class RulesInterpreterTest {
         commandsOf("Cherche « Les Misérables » sur Netflix") shouldBe listOf(Search(KnownApp.NETFLIX, "Les Misérables"))
         commandsOf("recherche l'exorciste") shouldBe listOf(Search(KnownApp.YOUTUBE, "l'exorciste"))
         commandsOf("Affiche Bonne nuit à l'écran") shouldBe listOf(ShowMessage("Bonne nuit"))
+    }
+
+    @Test
+    fun `plays videos directly, keeping the original wording`() {
+        commandsOf("Lance la dernière vidéo de MrBeast") shouldBe listOf(PlayVideo("MrBeast", latestFromChannel = true))
+        commandsOf("mets la nouvelle vidéo de Squeezie sur YouTube") shouldBe listOf(PlayVideo("Squeezie", latestFromChannel = true))
+        commandsOf("la dernière vidéo d'Amixem") shouldBe listOf(PlayVideo("Amixem", latestFromChannel = true))
+        commandsOf("mets une vidéo de chats") shouldBe listOf(PlayVideo("chats"))
+        commandsOf("joue des vidéos de cuisine sur YouTube") shouldBe listOf(PlayVideo("cuisine"))
+        commandsOf("montre-moi une vidéo sur les pyramides") shouldBe listOf(PlayVideo("les pyramides"))
     }
 
     @Test

@@ -70,6 +70,17 @@ class AndroidAppLauncher(
         }
     }
 
+    override suspend fun playVideo(
+        app: KnownApp,
+        videoId: String,
+    ): Boolean {
+        // Only YouTube has a documented "watch" deep link on TV builds.
+        if (app != KnownApp.YOUTUBE) return false
+        val link = SearchLinks.youtubeVideo(videoId) ?: return false
+        val pkg = packageFor(app) ?: return false
+        return start(Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(pkg))
+    }
+
     private fun fallbackLaunch(pkg: String): SearchResult =
         if (start(launchIntent(pkg))) SearchResult.LAUNCHED_ONLY else SearchResult.FAILED
 

@@ -59,5 +59,10 @@ object VolumeScale {
 
 /** YouTube search deep link (handled by both the TV and the phone YouTube apps). */
 object SearchLinks {
+    private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
+
     fun youtube(query: String): String = "https://www.youtube.com/results?search_query=" + java.net.URLEncoder.encode(query, "UTF-8")
+
+    /** Watch link that starts playback; null for anything that is not a YouTube video id (never built from free text). */
+    fun youtubeVideo(videoId: String): String? = videoId.takeIf { VIDEO_ID.matches(it) }?.let { "https://www.youtube.com/watch?v=$it" }
 }

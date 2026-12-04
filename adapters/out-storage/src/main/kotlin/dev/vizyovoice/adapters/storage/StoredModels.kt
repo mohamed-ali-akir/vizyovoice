@@ -37,6 +37,13 @@ internal sealed interface StoredCommand {
     ) : StoredCommand
 
     @Serializable
+    @SerialName("play_video")
+    data class PlayVideo(
+        val query: String,
+        val latest: Boolean = false,
+    ) : StoredCommand
+
+    @Serializable
     @SerialName("media")
     data class Media(
         val action: String,
@@ -80,6 +87,7 @@ internal fun Command.toStored(): StoredCommand =
         is Command.AdjustVolume -> StoredCommand.AdjustVolume(delta)
         is Command.LaunchApp -> StoredCommand.LaunchApp(app.name)
         is Command.Search -> StoredCommand.Search(app.name, query)
+        is Command.PlayVideo -> StoredCommand.PlayVideo(query, latestFromChannel)
         is Command.Media -> StoredCommand.Media(action.name)
         is Command.SleepTimer -> StoredCommand.SleepTimer(minutes)
         is Command.ShowMessage -> StoredCommand.ShowMessage(text)
@@ -93,6 +101,7 @@ internal fun StoredCommand.toDomain(): Command? =
         is StoredCommand.AdjustVolume -> Command.AdjustVolume(delta)
         is StoredCommand.LaunchApp -> app.knownApp()?.let { Command.LaunchApp(it) }
         is StoredCommand.Search -> app.knownApp()?.let { Command.Search(it, query) }
+        is StoredCommand.PlayVideo -> Command.PlayVideo(query, latest)
         is StoredCommand.Media -> MediaAction.entries.firstOrNull { it.name == action }?.let { Command.Media(it) }
         is StoredCommand.SleepTimer -> Command.SleepTimer(minutes)
         is StoredCommand.ShowMessage -> Command.ShowMessage(text)

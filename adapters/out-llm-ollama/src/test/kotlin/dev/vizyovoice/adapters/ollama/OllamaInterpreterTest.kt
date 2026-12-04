@@ -8,6 +8,7 @@ import dev.vizyovoice.domain.port.outbound.Interpretation
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -93,7 +94,17 @@ class OllamaInterpreterTest {
                         .jsonPrimitive.content
                 }
             tools shouldContainExactly
-                listOf("set_volume", "adjust_volume", "launch_app", "search", "media", "sleep_timer", "show_message", "run_macro")
+                listOf(
+                    "set_volume",
+                    "adjust_volume",
+                    "launch_app",
+                    "search",
+                    "play_video",
+                    "media",
+                    "sleep_timer",
+                    "show_message",
+                    "run_macro",
+                )
         }
 
     @Test
@@ -106,6 +117,38 @@ class OllamaInterpreterTest {
             }
         names shouldContainExactly listOf("set_volume", "adjust_volume", "media", "sleep_timer", "show_message")
     }
+
+    @Test
+    fun `play_video calls become direct playback, latest flag included`(): Unit =
+        runBlocking {
+            val result =
+                interpreter {
+                    json(
+                        chatAnswer(
+                            """{"function":{"name":"play_video","arguments":{"query":"MrBeast","latest":true}}},
+                               {"function":{"name":"play_video","arguments":{"query":"chats","latest":"false"}}},
+                               {"function":{"name":"play_video","arguments":{"query":"cuisine"}}}""",
+                        ),
+                    )
+                }.interpret("…", available)
+
+            result shouldBe
+                Interpretation.Understood(
+                    listOf(
+                        Command.PlayVideo("MrBeast", latestFromChannel = true),
+                        Command.PlayVideo("chats"),
+                        Command.PlayVideo("cuisine"),
+                    ),
+                )
+        }
+
+    @Test
+    fun `no play_video tool without YouTube`(): Unit =
+        runBlocking {
+            interpreter { json(chatAnswer("")) }.interpret("mets une vidéo", AvailableActions(setOf(KnownApp.NETFLIX), emptySet()))
+
+            requests.last() shouldNotContain "play_video"
+        }
 
     @Test
     fun `string-encoded arguments and numbers as strings are accepted`(): Unit =

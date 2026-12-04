@@ -31,6 +31,7 @@ dependencies {
     implementation(project(":adapters:out-llm-rules"))
     implementation(project(":adapters:out-android"))
     implementation(project(":adapters:out-storage"))
+    implementation(project(":adapters:out-youtube"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

@@ -37,6 +37,14 @@ sealed interface CommandDto {
         val query: String,
     ) : CommandDto
 
+    /** Plays a YouTube video directly; [latest] = latest upload of the channel named [query]. */
+    @Serializable
+    @SerialName("play_video")
+    data class PlayVideo(
+        val query: String,
+        val latest: Boolean = false,
+    ) : CommandDto
+
     @Serializable
     @SerialName("media")
     data class Media(

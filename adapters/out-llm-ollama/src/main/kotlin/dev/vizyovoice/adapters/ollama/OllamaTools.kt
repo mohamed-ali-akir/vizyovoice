@@ -8,6 +8,7 @@ import dev.vizyovoice.domain.model.MediaAction
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -25,6 +26,7 @@ internal object OllamaTools {
     const val ADJUST_VOLUME = "adjust_volume"
     const val LAUNCH_APP = "launch_app"
     const val SEARCH = "search"
+    const val PLAY_VIDEO = "play_video"
     const val MEDIA = "media"
     const val SLEEP_TIMER = "sleep_timer"
     const val SHOW_MESSAGE = "show_message"
@@ -46,9 +48,20 @@ internal object OllamaTools {
                 add(
                     tool(
                         SEARCH,
-                        "Cherche une vidéo ou un film dans une application.",
+                        "Ouvre seulement la page de résultats d'une recherche (« cherche … », « recherche … »), sans lancer de vidéo.",
                         "app" to enumParam("Application (YOUTUBE par défaut).", apps),
                         "query" to stringParam("Ce qu'il faut chercher, sans le nom de l'application."),
+                    ),
+                )
+            }
+            if (KnownApp.YOUTUBE in available.installedApps) {
+                add(
+                    tool(
+                        PLAY_VIDEO,
+                        "Lance directement la lecture d'une vidéo YouTube (« mets une vidéo de chats », " +
+                            "« lance la dernière vidéo de MrBeast »).",
+                        "query" to stringParam("Sujet de la vidéo, ou nom de la chaîne quand latest vaut true."),
+                        "latest" to boolParam("true pour la dernière vidéo d'une chaîne ou d'un créateur, sinon false."),
                     ),
                 )
             }
@@ -86,6 +99,7 @@ internal object OllamaTools {
             ADJUST_VOLUME to { a -> a.int("delta")?.let { Command.AdjustVolume(it) } },
             LAUNCH_APP to { a -> a.app("app")?.let { Command.LaunchApp(it) } },
             SEARCH to { a -> a.string("query")?.let { Command.Search(a.app("app") ?: KnownApp.YOUTUBE, it) } },
+            PLAY_VIDEO to { a -> a.string("query")?.let { Command.PlayVideo(it, a.bool("latest") ?: false) } },
             MEDIA to { a -> a.mediaAction("action")?.let { Command.Media(it) } },
             SLEEP_TIMER to { a -> a.int("minutes")?.let { Command.SleepTimer(it) } },
             SHOW_MESSAGE to { a -> a.string("text")?.let { Command.ShowMessage(it) } },
@@ -110,6 +124,14 @@ internal object OllamaTools {
             ?.removeSuffix("%")
             ?.trim()
             ?.toIntOrNull()
+    }
+
+    private fun JsonObject.bool(key: String): Boolean? {
+        val primitive = this[key] as? JsonPrimitive ?: return null
+        return primitive.booleanOrNull ?: primitive.contentOrNull
+            ?.trim()
+            ?.lowercase()
+            ?.toBooleanStrictOrNull()
     }
 
     private fun JsonObject.app(key: String): KnownApp? {
@@ -138,6 +160,12 @@ internal object OllamaTools {
     private fun intParam(description: String) =
         buildJsonObject {
             put("type", "integer")
+            put("description", description)
+        }
+
+    private fun boolParam(description: String) =
+        buildJsonObject {
+            put("type", "boolean")
             put("description", description)
         }
 
