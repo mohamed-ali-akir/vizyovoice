@@ -1,5 +1,6 @@
 package dev.vizyovoice.hub.di
 
+import android.util.Log
 import dev.vizyovoice.adapters.android.AccessibilitySleepTimer
 import dev.vizyovoice.adapters.android.AndroidAppLauncher
 import dev.vizyovoice.adapters.android.AndroidMedia
@@ -42,6 +43,7 @@ import dev.vizyovoice.domain.service.ManageMacrosService
 import dev.vizyovoice.domain.service.PairDeviceService
 import dev.vizyovoice.domain.service.SecureSecretGenerator
 import dev.vizyovoice.hub.service.MdnsAdvertiser
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -59,7 +61,13 @@ private object SystemClock : Clock {
 /** Composition root of the projector app: the only place that knows every adapter. */
 fun hubModule(version: String) =
     module {
-        single { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
+        // Last-resort net: a failing background job is logged, never allowed to crash the hub in a restart loop.
+        single {
+            CoroutineScope(
+                SupervisorJob() + Dispatchers.IO +
+                    CoroutineExceptionHandler { _, e -> Log.e("VizyoHub", "Background job failed", e) },
+            )
+        }
 
         // Outbound adapters
         single { DataStoreStorage.create(File(androidContext().filesDir, "vizyo.preferences_pb"), get()) }

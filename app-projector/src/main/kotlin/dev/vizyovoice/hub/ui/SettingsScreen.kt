@@ -73,21 +73,22 @@ internal fun SettingsScreen(
             modifier = Modifier.width(560.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Button(onClick = {
+            // Saves a valid address, then runs [check] (warm-up or probe) and shows its result.
+            fun saveThen(check: suspend () -> Boolean) {
+                val normalized = OllamaUrl.normalize(url)
+                if (normalized == null) {
+                    message = R.string.settings_invalid_url to HubColors.Error
+                    return
+                }
+                url = normalized
                 scope.launch {
-                    store.saveSettings(HubSettings(url, model))
+                    store.saveSettings(HubSettings(normalized, model.trim()))
                     message = R.string.settings_saved to HubColors.Soft
-                    val ready = ollama.warmUp()
-                    message = if (ready) R.string.settings_online to HubColors.Ok else R.string.settings_offline to HubColors.Error
+                    message = if (check()) R.string.settings_online to HubColors.Ok else R.string.settings_offline to HubColors.Error
                 }
-            }) { Text(stringResource(R.string.settings_save)) }
-            OutlinedButton(onClick = {
-                scope.launch {
-                    store.saveSettings(HubSettings(url, model))
-                    message =
-                        if (ollama.isOnline()) R.string.settings_online to HubColors.Ok else R.string.settings_offline to HubColors.Error
-                }
-            }) { Text(stringResource(R.string.settings_test)) }
+            }
+            Button(onClick = { saveThen { ollama.warmUp() } }) { Text(stringResource(R.string.settings_save)) }
+            OutlinedButton(onClick = { saveThen { ollama.isOnline() } }) { Text(stringResource(R.string.settings_test)) }
             OutlinedButton(onClick = onBack) { Text(stringResource(R.string.back)) }
         }
         message?.let { (text, color) -> Text(stringResource(text), style = MaterialTheme.typography.titleMedium, color = color) }
