@@ -17,9 +17,18 @@ class VizyoHttpServer(
     @Synchronized
     fun start() {
         if (server != null) return
-        server =
-            embeddedServer(CIO, port = port, host = "0.0.0.0") { vizyoModule(deps, security) }
-                .also { it.start(wait = false) }
+        val created = embeddedServer(CIO, port = port, host = "0.0.0.0") { vizyoModule(deps, security) }
+        try {
+            created.start(wait = false)
+        } catch (
+            // Rethrown as is: only the cleanup depends on the failure, whatever its type.
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
+            // Port busy or bind refused: release the engine so a later start() can retry cleanly.
+            runCatching { created.stop(0, 0) }.onFailure { /* engine never bound */ }
+            throw e
+        }
+        server = created
     }
 
     @Synchronized

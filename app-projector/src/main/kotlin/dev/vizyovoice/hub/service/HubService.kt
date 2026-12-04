@@ -7,6 +7,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
@@ -16,7 +18,13 @@ import dev.vizyovoice.contracts.Api
 import dev.vizyovoice.hub.R
 import dev.vizyovoice.hub.ui.LocalAddress
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 
 /** Foreground service hosting the local HTTP server; survives the UI and restarts after boot. */
@@ -26,18 +34,39 @@ class HubService : Service() {
     private val mdns: MdnsAdvertiser by inject()
     private val ollama: OllamaInterpreter by inject()
 
+    private var startJob: Job? = null
+    private val network by lazy { getSystemService(ConnectivityManager::class.java) }
+    private val networkCallback =
+        object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                // Boot often starts the hub before the Wi-Fi: re-announce and refresh the displayed address.
+                if (server.isRunning) mdns.start()
+                startInForeground()
+            }
+        }
+
     override fun onCreate() {
         super.onCreate()
         startInForeground()
-        scope.launch {
-            runCatching { server.start() }
-                .onSuccess {
-                    Log.i(TAG, "HTTP server listening on port ${Api.DEFAULT_PORT}")
-                    mdns.start()
-                }.onFailure { Log.e(TAG, "HTTP server failed to start", it) }
-        }
+        startJob = scope.launch { startServer() }
+        runCatching { network.registerDefaultNetworkCallback(networkCallback) }
+            .onFailure { Log.w(TAG, "Network callback unavailable", it) }
         // Load the model now: its first load takes seconds, far above the 2.5 s interpretation budget.
         scope.launch { Log.i(TAG, "Ollama warm-up: ${ollama.warmUp()}") }
+    }
+
+    /** Starts Ktor, retrying when the port is still held by a previous instance. */
+    private suspend fun startServer() {
+        repeat(START_ATTEMPTS) { attempt ->
+            val started = runCatching { server.start() }.onFailure { Log.e(TAG, "HTTP server failed to start", it) }
+            if (started.isSuccess) {
+                if (!currentCoroutineContext().isActive) return server.stop()
+                Log.i(TAG, "HTTP server listening on port ${Api.DEFAULT_PORT}")
+                mdns.start()
+                return
+            }
+            delay(RETRY_DELAY_MILLIS * (attempt + 1))
+        }
     }
 
     override fun onStartCommand(
@@ -47,8 +76,16 @@ class HubService : Service() {
     ): Int = START_STICKY
 
     override fun onDestroy() {
-        mdns.stop()
-        server.stop()
+        startJob?.cancel()
+        runCatching { network.unregisterNetworkCallback(networkCallback) }.onFailure { /* never registered */ }
+        // Stopping Ktor can take seconds: never on the main thread, and never cancelled halfway.
+        scope.launch {
+            withContext(NonCancellable) {
+                startJob?.join()
+                mdns.stop()
+                server.stop()
+            }
+        }
         super.onDestroy()
     }
 
@@ -79,6 +116,8 @@ class HubService : Service() {
         private const val TAG = "VizyoHub"
         private const val CHANNEL = "hub"
         private const val NOTIFICATION_ID = 1
+        private const val START_ATTEMPTS = 3
+        private const val RETRY_DELAY_MILLIS = 2_000L
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, HubService::class.java))

@@ -33,6 +33,8 @@ class MdnsAdvertiser(
                     errorCode: Int,
                 ) {
                     Log.w(TAG, "mDNS registration failed: $errorCode")
+                    // Allow the next start() (e.g. when the Wi-Fi comes back) to try again.
+                    clear(this)
                 }
 
                 override fun onServiceUnregistered(info: NsdServiceInfo) = Unit
@@ -48,6 +50,11 @@ class MdnsAdvertiser(
     fun stop() {
         listener?.let { l -> runCatching { nsd.unregisterService(l) }.onFailure { /* not registered */ } }
         listener = null
+    }
+
+    @Synchronized
+    private fun clear(failed: NsdManager.RegistrationListener) {
+        if (listener === failed) listener = null
     }
 
     private companion object {
