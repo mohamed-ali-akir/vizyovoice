@@ -66,7 +66,8 @@ class PairDeviceService(
             if (!safely(false) { storage.savePairedDevice(device).let { true } }) {
                 return@withLock Outcome.Failure(DomainError.StorageUnavailable)
             }
-            knownHashes = hashes() + device.tokenHash
+            // Extend the cache only if it was loaded: calling hashes() here would cache an empty set on a read error.
+            knownHashes = knownHashes?.plus(device.tokenHash)
             current.value = null
             Outcome.Success(token)
         }

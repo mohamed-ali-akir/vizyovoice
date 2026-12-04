@@ -120,6 +120,22 @@ class PairDeviceTest {
         }
 
     @Test
+    fun `a read error while pairing a new phone does not lock out the phones already paired`() =
+        runTest {
+            pairing.startPairing()
+            val first = pairing.pair("482913", "x").getOrNull()!!
+            val afterRestart = PairDeviceService(storage, clock, secrets)
+            storage.failReads = 1
+            secrets.token = "e".repeat(64)
+            afterRestart.startPairing()
+            val second = afterRestart.pair("482913", "y").getOrNull()!!
+            afterRestart.isAuthorized(first) // may hit the pending read error: transient refusal is fine
+            storage.failReads shouldBe 0
+            afterRestart.isAuthorized(first) shouldBe true
+            afterRestart.isAuthorized(second) shouldBe true
+        }
+
+    @Test
     fun `a storage write failure does not hand out a token`() =
         runTest {
             storage.failWrites = true
