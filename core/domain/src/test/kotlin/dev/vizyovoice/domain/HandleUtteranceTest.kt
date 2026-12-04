@@ -286,4 +286,17 @@ class HandleUtteranceTest {
             volume.current shouldBe 90
             log.calls shouldContainExactly listOf("volume:60", "volume:70", "volume:80", "volume:90")
         }
+
+    @Test
+    fun `concurrent macros do not interleave either`() =
+        runTest {
+            storage.saveMacro(Macro("plus fort", listOf(Command.AdjustVolume(10), Command.AdjustVolume(10))))
+            understood(Command.RunMacro("plus fort"))
+            val a = async { handle("plus fort") }
+            val b = async { execute(Command.RunMacro("plus fort")) }
+            a.await()
+            b.await()
+            volume.current shouldBe 90
+            log.calls shouldContainExactly listOf("volume:60", "volume:70", "volume:80", "volume:90")
+        }
 }
