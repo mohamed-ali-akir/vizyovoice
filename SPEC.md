@@ -113,7 +113,7 @@ reconnaissance vocale côté projecteur, API payantes, iOS.
 - Commande de vérification : `./gradlew check assembleDebug`
 - Dépend de : J6, J7
 - Effort conseillé : medium
-- [ ] Fait
+- [x] Fait
 
 ## Décisions prises (et pourquoi)
 
@@ -132,4 +132,6 @@ Détail au format ADR dans `docs/DECISIONS.md`. Résumé :
 
 - Pas d'arrêt à chaque sprint : choix explicite de l'utilisateur.
 - Le projecteur n'a pas « Débogage sans fil » : connexion par `adb connect <IP>:5555`, ou `adb tcpip 5555` après un branchement USB.
-- Le réseau du PC est classé « Public » sous Windows : la règle pare-feu « Privé » ne s'applique qu'après passage du réseau en « Privé » (à valider par l'utilisateur).
+- Le réseau du PC est classé « Public » sous Windows, mais le projecteur joint bien Ollama (`aiOnline: true`, réponses `offline: false`) : aucun changement de profil réseau n'a été nécessaire.
+- Projecteur Allwinner : AWBMS bloquait le service en silence, contourné par une API privée du constructeur (ADR-010). Build release sans R8 (ADR-009).
+- Le minuteur met le projecteur en veille complète (pas seulement l'écran verrouillé).
