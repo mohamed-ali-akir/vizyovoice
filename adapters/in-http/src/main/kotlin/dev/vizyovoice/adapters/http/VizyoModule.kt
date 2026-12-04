@@ -40,6 +40,7 @@ import io.ktor.server.websocket.pingPeriod
 import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.Frame
 import kotlinx.serialization.SerializationException
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 
 private val BAD_REQUEST = ErrorDto("bad_request", "Requête invalide.")
@@ -62,6 +63,8 @@ fun Application.vizyoModule(
         // Anything else is our bug, not the client's: 500, logged with the method and path only (never headers,
         // which carry the bearer token), and no detail in the body.
         exception<Throwable> { call, cause ->
+            // A cancelled call (client gone, server stopping) is not an error: let Ktor finish it.
+            if (cause is CancellationException) throw cause
             call.application.log.error("Unhandled error on ${call.request.httpMethod.value} ${call.request.path()}", cause)
             call.respond(HttpStatusCode.InternalServerError, INTERNAL_ERROR)
         }
