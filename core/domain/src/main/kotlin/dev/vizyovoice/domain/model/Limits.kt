@@ -20,4 +20,12 @@ object Limits {
     const val PIN_VALIDITY_MILLIS = 2 * 60 * 1000L
     const val MAX_PIN_ATTEMPTS = 5
     const val TOKEN_BYTES = 32
+
+    /** Network ADB is closed automatically after this delay by default (0 = never). */
+    const val DEFAULT_DEBUG_AUTO_OFF_MINUTES = 30
+    val DEBUG_AUTO_OFF_MINUTES = 0..240
+    val DEBUG_WINDOW_MINUTES = 1..120
+
+    /** Reminder interval while network ADB stays open. */
+    const val DEBUG_WARNING_INTERVAL_MINUTES = 30
 }

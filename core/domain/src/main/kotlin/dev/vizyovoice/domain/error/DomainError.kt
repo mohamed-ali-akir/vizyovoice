@@ -72,6 +72,19 @@ sealed class DomainError(
         val action: String,
     ) : DomainError("Échec de l'action : $action.")
 
+    data object DebugBridgeLocked :
+        DomainError("Le projecteur n'autorise pas encore la coupure du débogage : autorisation à donner une fois par ADB.")
+
+    data class DebugWindowOutOfRange(
+        val minutes: Int,
+    ) : DomainError(
+            "La maintenance ADB dure entre ${Limits.DEBUG_WINDOW_MINUTES.first} et ${Limits.DEBUG_WINDOW_MINUTES.last} minutes " +
+                "(reçu : $minutes).",
+        )
+
+    data object DirectCommandOnly :
+        DomainError("Cette action se lance seulement depuis l'appli du téléphone, pas à la voix ni dans une macro.")
+
     data object NoPairingInProgress : DomainError("Aucun appairage en cours : affichez un code sur le projecteur.")
 
     data object PinExpired : DomainError("Le code a expiré : affichez-en un nouveau sur le projecteur.")

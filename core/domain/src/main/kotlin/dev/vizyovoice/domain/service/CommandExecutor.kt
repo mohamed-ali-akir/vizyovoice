@@ -38,6 +38,7 @@ class CommandExecutor(
     private val storage: StoragePort,
     private val validator: CommandValidator,
     private val finder: VideoFinderPort,
+    private val assistant: AssistantActions = AssistantActions.NONE,
 ) {
     private val mutex = Mutex()
 
@@ -122,6 +123,18 @@ class CommandExecutor(
             is Command.RunMacro -> {
                 runMacro(command, available)
             }
+
+            is Command.DisableDebugging, is Command.OpenDebugging -> {
+                delegate(command)
+            }
+        }
+
+    /** Commands served by the assistant services (security, prayer times...), not by device ports. */
+    private suspend fun delegate(command: Command): Step =
+        when (val result = safely<Outcome<String>?>(null) { assistant.run(command) }) {
+            is Outcome.Success -> Step.Done(result.value)
+            is Outcome.Failure -> Step.Failed(result.error)
+            null -> Step.Failed(DomainError.ExecutionFailed(command.describe()))
         }
 
     /** "avance" / "recule" without a duration: a fixed step through the player, the media key only as a last resort. */
@@ -242,6 +255,8 @@ internal fun Command.describe(): String =
         is Command.ShowMessage -> "message"
         is Command.RunMacro -> "macro « $name »"
         is Command.SeekTo, is Command.SeekBy -> "déplacement dans la vidéo (aucune vidéo en lecture ?)"
+        is Command.DisableDebugging -> "coupure du débogage ADB"
+        is Command.OpenDebugging -> "ouverture du débogage ADB"
     }
 
 private const val SECONDS_PER_MINUTE = 60

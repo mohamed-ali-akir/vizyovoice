@@ -3,6 +3,7 @@ package dev.vizyovoice.hub.di
 import android.util.Log
 import dev.vizyovoice.adapters.android.AccessibilitySleepTimer
 import dev.vizyovoice.adapters.android.AndroidAppLauncher
+import dev.vizyovoice.adapters.android.AndroidDebugBridge
 import dev.vizyovoice.adapters.android.AndroidMedia
 import dev.vizyovoice.adapters.android.AndroidOverlay
 import dev.vizyovoice.adapters.android.AndroidVolume
@@ -24,6 +25,7 @@ import dev.vizyovoice.domain.port.inbound.ObserveFeedback
 import dev.vizyovoice.domain.port.inbound.PairDevice
 import dev.vizyovoice.domain.port.outbound.AppLauncherPort
 import dev.vizyovoice.domain.port.outbound.Clock
+import dev.vizyovoice.domain.port.outbound.DebugBridgePort
 import dev.vizyovoice.domain.port.outbound.InterpreterPort
 import dev.vizyovoice.domain.port.outbound.MediaPort
 import dev.vizyovoice.domain.port.outbound.OverlayPort
@@ -32,10 +34,12 @@ import dev.vizyovoice.domain.port.outbound.StoragePort
 import dev.vizyovoice.domain.port.outbound.TimerPort
 import dev.vizyovoice.domain.port.outbound.VideoFinderPort
 import dev.vizyovoice.domain.port.outbound.VolumePort
+import dev.vizyovoice.domain.service.AssistantActions
 import dev.vizyovoice.domain.service.AvailableActionsProvider
 import dev.vizyovoice.domain.service.CommandExecutor
 import dev.vizyovoice.domain.service.CommandPipeline
 import dev.vizyovoice.domain.service.CommandValidator
+import dev.vizyovoice.domain.service.DebugBridgeGuard
 import dev.vizyovoice.domain.service.ExactFirstInterpreter
 import dev.vizyovoice.domain.service.ExecuteCommandService
 import dev.vizyovoice.domain.service.FallbackInterpreter
@@ -85,6 +89,7 @@ fun hubModule(version: String) =
             AccessibilitySleepTimer(scope = get(), beforeLock = { media.send(MediaAction.PAUSE) })
         }
         single<VideoFinderPort> { YouTubeVideoFinder.create() }
+        single<DebugBridgePort> { AndroidDebugBridge(androidContext()) }
         single<Clock> { SystemClock }
         single<SecretGenerator> { SecureSecretGenerator() }
         single {
@@ -102,6 +107,11 @@ fun hubModule(version: String) =
         }
 
         // Domain
+        single {
+            val settings = get<SettingsStore>()
+            DebugBridgeGuard(get(), get(), get()) { settings.settings.first().debugAutoOffMinutes }
+        }
+        single<AssistantActions> { AssistantActions.of(get<DebugBridgeGuard>()) }
         singleOf(::CommandValidator)
         singleOf(::CommandExecutor)
         singleOf(::FeedbackHub) { bind<ObserveFeedback>() }
@@ -111,7 +121,7 @@ fun hubModule(version: String) =
         singleOf(::ExecuteCommandService) { bind<ExecuteCommand>() }
         singleOf(::ManageMacrosService) { bind<ManageMacros>() }
         singleOf(::PairDeviceService) { bind<PairDevice>() }
-        single<GetStatus> { GetStatusService(version, get(), get(), get()) }
+        single<GetStatus> { GetStatusService(version, get(), get(), get(), get()) }
 
         // Inbound adapter
         single { HttpDependencies(get(), get(), get(), get(), get(), pairDevice = get()) }

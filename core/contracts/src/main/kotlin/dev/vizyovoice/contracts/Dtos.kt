@@ -82,6 +82,26 @@ sealed interface CommandDto {
     data class RunMacro(
         val name: String,
     ) : CommandDto
+
+    /** Closes network ADB on the projector. */
+    @Serializable
+    @SerialName("disable_debugging")
+    data object DisableDebugging : CommandDto
+
+    /** Opens network ADB for a maintenance window (direct command only). */
+    @Serializable
+    @SerialName("open_debugging")
+    data class OpenDebugging(
+        val minutes: Int,
+    ) : CommandDto
+
+    /**
+     * A command type this client does not know yet (sent by a newer projector). Only produced by
+     * [Api.clientJson]; the projector rejects it.
+     */
+    @Serializable
+    @SerialName("unsupported")
+    data object Unsupported : CommandDto
 }
 
 @Serializable
@@ -121,6 +141,7 @@ data class StatusDto(
     val volume: Int,
     val installedApps: List<AppDto>,
     val aiOnline: Boolean,
+    val debugBridgeOpen: Boolean = false,
 )
 
 @Serializable

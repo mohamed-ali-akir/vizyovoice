@@ -60,6 +60,17 @@ sealed interface Command {
     data class SeekBy(
         val seconds: Int,
     ) : Command
+
+    /** Closes network ADB now ("coupe le débogage"). Re-opening is only possible from the projector itself. */
+    data object DisableDebugging : Command
+
+    /**
+     * Opens network ADB for a maintenance window of [minutes] (1..120), then the guard closes it.
+     * Direct command only (paired phone, `/v1/commands`): never from a spoken sentence nor a macro.
+     */
+    data class OpenDebugging(
+        val minutes: Int,
+    ) : Command
 }
 
 /** Apps the assistant knows about. Android package names live in the Android adapter, not here. */

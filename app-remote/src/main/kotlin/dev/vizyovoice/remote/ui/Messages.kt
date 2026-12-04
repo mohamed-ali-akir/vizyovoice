@@ -84,14 +84,6 @@ fun CommandDto.describe(): UiText =
             UiText.Res(action.labelRes())
         }
 
-        is CommandDto.SeekTo -> {
-            UiText.Res(R.string.command_seek_to, listOf(clock(seconds)))
-        }
-
-        is CommandDto.SeekBy -> {
-            seekText(seconds)
-        }
-
         is CommandDto.SleepTimer -> {
             UiText.Res(R.string.command_sleep_timer, listOf(minutes))
         }
@@ -103,6 +95,20 @@ fun CommandDto.describe(): UiText =
         is CommandDto.RunMacro -> {
             UiText.Res(R.string.command_run_macro, listOf(name))
         }
+
+        else -> {
+            assistantText()
+        }
+    }
+
+/** Seeking and the wave 2 assistant commands (security, prayer times...). */
+private fun CommandDto.assistantText(): UiText =
+    when (this) {
+        is CommandDto.SeekTo -> UiText.Res(R.string.command_seek_to, listOf(clock(seconds)))
+        is CommandDto.SeekBy -> seekText(seconds)
+        is CommandDto.DisableDebugging -> UiText.Res(R.string.command_disable_debugging)
+        is CommandDto.OpenDebugging -> UiText.Res(R.string.command_open_debugging, listOf(minutes))
+        else -> UiText.Res(R.string.command_unsupported)
     }
 
 fun AppDto.label(): UiText =

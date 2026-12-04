@@ -45,4 +45,12 @@ class SerializationTest {
         json.encodeToString(FeedbackDto.serializer(), FeedbackDto(true, "Pause")) shouldContain "\"offline\":false"
         json.encodeToString(FeedbackDto.serializer(), FeedbackDto(true, "Pause")).contains("errorCode") shouldBe false
     }
+
+    @Test
+    fun `the phone decodes a command type it does not know as Unsupported, the projector refuses it`() {
+        val feedback = """{"success":true,"message":"ok","executed":[{"type":"future_cmd","x":1},{"type":"disable_debugging"}]}"""
+        Api.clientJson.decodeFromString(FeedbackDto.serializer(), feedback).executed shouldBe
+            listOf(CommandDto.Unsupported, CommandDto.DisableDebugging)
+        runCatching { Api.json.decodeFromString(FeedbackDto.serializer(), feedback) }.isFailure shouldBe true
+    }
 }

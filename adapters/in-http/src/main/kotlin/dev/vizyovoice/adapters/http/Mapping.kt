@@ -13,6 +13,7 @@ import dev.vizyovoice.domain.model.HubStatus
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.MediaAction
+import io.ktor.server.plugins.BadRequestException
 
 /** Explicit wire ↔ domain mapping: the domain never sees a DTO, the wire never sees a domain type. */
 internal fun AppDto.toDomain(): KnownApp =
@@ -60,6 +61,9 @@ internal fun CommandDto.toDomain(): Command =
         is CommandDto.RunMacro -> Command.RunMacro(name)
         is CommandDto.SeekTo -> Command.SeekTo(seconds)
         is CommandDto.SeekBy -> Command.SeekBy(seconds)
+        is CommandDto.DisableDebugging -> Command.DisableDebugging
+        is CommandDto.OpenDebugging -> Command.OpenDebugging(minutes)
+        is CommandDto.Unsupported -> throw BadRequestException("unsupported command")
     }
 
 internal fun Command.toDto(): CommandDto =
@@ -75,6 +79,8 @@ internal fun Command.toDto(): CommandDto =
         is Command.RunMacro -> CommandDto.RunMacro(name)
         is Command.SeekTo -> CommandDto.SeekTo(seconds)
         is Command.SeekBy -> CommandDto.SeekBy(seconds)
+        is Command.DisableDebugging -> CommandDto.DisableDebugging
+        is Command.OpenDebugging -> CommandDto.OpenDebugging(minutes)
     }
 
 /** Stable, client-facing code of a business error (class name in snake_case). */
@@ -90,7 +96,8 @@ internal fun Feedback.toDto(): FeedbackDto =
         utterance = utterance,
     )
 
-internal fun HubStatus.toDto(): StatusDto = StatusDto(version, volume, installedApps.map { it.toDto() }.sortedBy { it.ordinal }, aiOnline)
+internal fun HubStatus.toDto(): StatusDto =
+    StatusDto(version, volume, installedApps.map { it.toDto() }.sortedBy { it.ordinal }, aiOnline, debugBridgeOpen)
 
 internal fun Macro.toDto(): MacroDto = MacroDto(name, commands.map { it.toDto() })
 

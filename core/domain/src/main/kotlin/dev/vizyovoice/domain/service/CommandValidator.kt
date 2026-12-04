@@ -13,16 +13,19 @@ class CommandValidator {
     /**
      * @param macros stored macros: the content of every macro the utterance runs is validated too, so that an
      * invalid macro rejects the whole sentence before anything runs.
+     * @param direct true for a command sent by a phone button (`/v1/commands`), false for an interpreted sentence.
      */
     fun validateUtterance(
         commands: List<Command>,
         available: AvailableActions,
         macros: Collection<Macro> = emptyList(),
+        direct: Boolean = false,
     ): Outcome<List<Command>> {
         if (commands.isEmpty()) return Outcome.Failure(DomainError.NotUnderstood)
         if (commands.size > Limits.MAX_COMMANDS_PER_UTTERANCE) {
             return Outcome.Failure(DomainError.TooManyCommands(commands.size))
         }
+        if (!direct && commands.any { it is Command.OpenDebugging }) return Outcome.Failure(DomainError.DirectCommandOnly)
         val checked = validateAll(commands, available)
         return if (checked is Outcome.Failure) checked else macroContentError(commands, available, macros) ?: checked
     }
@@ -53,6 +56,10 @@ class CommandValidator {
 
             macro.commands.any { it is Command.RunMacro } -> {
                 Outcome.Failure(DomainError.NestedMacro)
+            }
+
+            macro.commands.any { it is Command.OpenDebugging } -> {
+                Outcome.Failure(DomainError.DirectCommandOnly)
             }
 
             else -> {
@@ -118,6 +125,10 @@ class CommandValidator {
 
             is Command.SeekTo -> {
                 DomainError.SeekOutOfRange(command.seconds).takeUnless { command.seconds in 0..Limits.MAX_SEEK_SECONDS }
+            }
+
+            is Command.OpenDebugging -> {
+                DomainError.DebugWindowOutOfRange(command.minutes).takeUnless { command.minutes in Limits.DEBUG_WINDOW_MINUTES }
             }
 
             is Command.SeekBy -> {

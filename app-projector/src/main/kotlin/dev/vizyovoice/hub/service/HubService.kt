@@ -15,6 +15,7 @@ import android.util.Log
 import dev.vizyovoice.adapters.http.VizyoHttpServer
 import dev.vizyovoice.adapters.ollama.OllamaInterpreter
 import dev.vizyovoice.contracts.Api
+import dev.vizyovoice.domain.service.DebugBridgeGuard
 import dev.vizyovoice.hub.R
 import dev.vizyovoice.hub.ui.LocalAddress
 import kotlinx.coroutines.CoroutineScope
@@ -33,8 +34,10 @@ class HubService : Service() {
     private val scope: CoroutineScope by inject()
     private val mdns: MdnsAdvertiser by inject()
     private val ollama: OllamaInterpreter by inject()
+    private val debugGuard: DebugBridgeGuard by inject()
 
     private var startJob: Job? = null
+    private var tickJob: Job? = null
     private val network by lazy { getSystemService(ConnectivityManager::class.java) }
     private val networkCallback =
         object : ConnectivityManager.NetworkCallback() {
@@ -53,6 +56,17 @@ class HubService : Service() {
             .onFailure { Log.w(TAG, "Network callback unavailable", it) }
         // Load the model now: its first load takes seconds, far above the 2.5 s interpretation budget.
         scope.launch { Log.i(TAG, "Ollama warm-up: ${ollama.warmUp()}") }
+        tickJob = scope.launch { tickEveryMinute() }
+    }
+
+    /** Periodic duties: network ADB watch (and, later, reminders and routines). */
+    private suspend fun tickEveryMinute() {
+        while (currentCoroutineContext().isActive) {
+            runCatching { debugGuard.check() }
+                .onSuccess { Log.d(TAG, "ADB guard: $it") }
+                .onFailure { Log.w(TAG, "ADB guard failed", it) }
+            delay(TICK_MILLIS)
+        }
     }
 
     /** Starts Ktor, retrying when the port is still held by a previous instance. */
@@ -77,6 +91,7 @@ class HubService : Service() {
 
     override fun onDestroy() {
         startJob?.cancel()
+        tickJob?.cancel()
         runCatching { network.unregisterNetworkCallback(networkCallback) }.onFailure { /* never registered */ }
         // Stopping Ktor can take seconds: never on the main thread, and never cancelled halfway.
         scope.launch {
@@ -118,6 +133,7 @@ class HubService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val START_ATTEMPTS = 3
         private const val RETRY_DELAY_MILLIS = 2_000L
+        private const val TICK_MILLIS = 60_000L
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, HubService::class.java))

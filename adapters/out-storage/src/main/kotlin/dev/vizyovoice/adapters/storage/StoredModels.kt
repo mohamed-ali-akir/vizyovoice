@@ -78,6 +78,16 @@ internal sealed interface StoredCommand {
     data class RunMacro(
         val name: String,
     ) : StoredCommand
+
+    @Serializable
+    @SerialName("disable_debugging")
+    data object DisableDebugging : StoredCommand
+
+    @Serializable
+    @SerialName("open_debugging")
+    data class OpenDebugging(
+        val minutes: Int,
+    ) : StoredCommand
 }
 
 @Serializable
@@ -106,6 +116,8 @@ internal fun Command.toStored(): StoredCommand =
         is Command.RunMacro -> StoredCommand.RunMacro(name)
         is Command.SeekTo -> StoredCommand.SeekTo(seconds)
         is Command.SeekBy -> StoredCommand.SeekBy(seconds)
+        is Command.DisableDebugging -> StoredCommand.DisableDebugging
+        is Command.OpenDebugging -> StoredCommand.OpenDebugging(minutes)
     }
 
 /** Returns null for entries written by a future version with an unknown app or action. */
@@ -122,6 +134,8 @@ internal fun StoredCommand.toDomain(): Command? =
         is StoredCommand.RunMacro -> Command.RunMacro(name)
         is StoredCommand.SeekTo -> Command.SeekTo(seconds)
         is StoredCommand.SeekBy -> Command.SeekBy(seconds)
+        is StoredCommand.DisableDebugging -> Command.DisableDebugging
+        is StoredCommand.OpenDebugging -> Command.OpenDebugging(minutes)
     }
 
 private fun String.knownApp(): KnownApp? = KnownApp.entries.firstOrNull { it.name == this }

@@ -8,10 +8,13 @@ import kotlinx.serialization.Serializable
 data class HubSettings(
     val ollamaUrl: String = DEFAULT_OLLAMA_URL,
     val model: String = DEFAULT_MODEL,
+    /** Network ADB is closed after this many minutes open (0 = never). */
+    val debugAutoOffMinutes: Int = DEFAULT_DEBUG_AUTO_OFF_MINUTES,
 ) {
     companion object {
         const val DEFAULT_OLLAMA_URL = "http://192.168.1.43:11434"
         const val DEFAULT_MODEL = "qwen3.5:4b"
+        const val DEFAULT_DEBUG_AUTO_OFF_MINUTES = 30
     }
 }
 

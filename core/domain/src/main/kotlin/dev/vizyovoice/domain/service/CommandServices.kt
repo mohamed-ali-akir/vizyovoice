@@ -38,10 +38,11 @@ class CommandPipeline(
         available: AvailableActions,
         offline: Boolean,
         utterance: String?,
+        direct: Boolean = false,
     ): Feedback {
         val plan = CommandPlan.withoutRedundantLaunches(commands)
         val feedback =
-            when (val checked = validator.validateUtterance(plan, available, macrosFor(plan))) {
+            when (val checked = validator.validateUtterance(plan, available, macrosFor(plan), direct)) {
                 is Outcome.Failure -> {
                     failure(checked.error, offline, utterance)
                 }
@@ -130,5 +131,5 @@ class ExecuteCommandService(
     private val pipeline: CommandPipeline,
 ) : ExecuteCommand {
     override suspend fun invoke(command: Command): Feedback =
-        pipeline.run(listOf(command), available.current(), offline = false, utterance = null)
+        pipeline.run(listOf(command), available.current(), offline = false, utterance = null, direct = true)
 }

@@ -206,7 +206,7 @@ class ApiClient(
     private suspend fun ProducerScope<FeedbackDto>.forwardFeedback(text: String) {
         val feedback =
             try {
-                Api.json.decodeFromString(FeedbackDto.serializer(), text)
+                Api.clientJson.decodeFromString(FeedbackDto.serializer(), text)
             } catch (_: SerializationException) {
                 null // Unknown event shape (newer server): ignored.
             }
@@ -245,7 +245,7 @@ class ApiClient(
     /** Reads an [ErrorDto] whatever the content type; null when the body is not one. */
     private suspend fun errorBody(response: HttpResponse): ErrorDto? =
         try {
-            Api.json.decodeFromString(ErrorDto.serializer(), response.bodyAsText())
+            Api.clientJson.decodeFromString(ErrorDto.serializer(), response.bodyAsText())
         } catch (_: SerializationException) {
             null
         }
@@ -272,7 +272,7 @@ class ApiClient(
 
         private fun HttpClientConfig<*>.vizyoDefaults() {
             expectSuccess = false
-            install(ContentNegotiation) { json(Api.json) }
+            install(ContentNegotiation) { json(Api.clientJson) }
             install(WebSockets)
             install(HttpTimeout) {
                 connectTimeoutMillis = CONNECT_TIMEOUT_MS

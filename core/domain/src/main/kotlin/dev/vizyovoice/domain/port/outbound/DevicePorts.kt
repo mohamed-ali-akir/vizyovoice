@@ -51,6 +51,22 @@ interface MediaPort {
     suspend fun seekBy(deltaMillis: Long): Boolean
 }
 
+/**
+ * Network ADB of the projector. On this ROM ADB listens on port 5555 without any authorization prompt
+ * (`ro.adb.secure=0`): anyone on the Wi-Fi can take control while it is open.
+ */
+interface DebugBridgePort {
+    suspend fun isOpen(): Boolean
+
+    /** True when the hub is allowed to close it (WRITE_SECURE_SETTINGS granted once over ADB). */
+    suspend fun canClose(): Boolean
+
+    suspend fun close(): Boolean
+
+    /** Same permission as [close]. */
+    suspend fun open(): Boolean
+}
+
 interface OverlayPort {
     suspend fun show(text: String)
 }

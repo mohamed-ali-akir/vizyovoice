@@ -17,6 +17,7 @@ class RulesInterpreter : InterpreterPort {
     private val rules: List<ClauseRule> =
         listOf(
             KnownMacroRule,
+            DisableDebuggingRule,
             MuteRule,
             SetVolumeRule,
             AdjustVolumeRule,

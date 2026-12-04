@@ -68,4 +68,5 @@ data class HubStatus(
     val volume: Int,
     val installedApps: Set<KnownApp>,
     val aiOnline: Boolean,
+    val debugBridgeOpen: Boolean = false,
 )

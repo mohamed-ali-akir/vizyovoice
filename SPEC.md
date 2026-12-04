@@ -161,7 +161,7 @@ Ratio = (impact + qualité de vie + waouh) ÷ effort, avec l'effort noté très 
 - Commande de vérification : `./gradlew check assembleDebug`
 - Dépend de : J8
 - Effort conseillé : medium
-- [ ] Fait
+- [x] Fait (vérification de départ : exit 0)
 
 ### J10 — ADB réseau sous contrôle (n°1)
 - Livrable : VizyoHub surveille `adb_enabled` ; bandeau d'alerte à l'écran tant que l'ADB est ouvert ; coupure automatique après 30 min (réglable) si la permission `WRITE_SECURE_SETTINGS` est accordée ; commande vocale « coupe le débogage » ; état ADB dans `/v1/status`.
@@ -169,7 +169,8 @@ Ratio = (impact + qualité de vie + waouh) ÷ effort, avec l'effort noté très 
 - Commande de vérification : `./gradlew check assembleDebug`
 - Dépend de : J9
 - Effort conseillé : high (sécurité, et la coupure retire l'accès ADB)
-- [ ] Fait
+- Ajout en cours de route : fenêtre de maintenance `open_debugging` (commande directe, jeton exigé, 1 à 120 min), sinon chaque coupure demanderait la télécommande (ADR-015).
+- [x] Fait : `/v1/status` → `debugBridgeOpen:true`, « coupe le débogage » → « Débogage ADB coupé » en 0,30 s, puis `debugBridgeOpen:false` et `adb connect` refusé.
 
 ### J11 — Prières et Ramadan (n°2, n°18)
 - Livrable : adaptateur Mawaqit (calendrier annuel de la mosquée, mis en cache, réglable par son identifiant) ; règles « c'est quand le Maghrib », « prochaine prière », « horaires de prière », « c'est quand l'iftar » ; date hégirienne (Umm al-Qura, ajustement Mawaqit) ; mode Ramadan automatique (compte à rebours de l'iftar, suhoor, nuit n).
@@ -221,6 +222,7 @@ Ratio = (impact + qualité de vie + waouh) ÷ effort, avec l'effort noté très 
 - Horaires de prière : Mawaqit, comme le demande l'utilisateur, par la page publique de la mosquée (l'API Mawaqit exige une authentification : HTTP 401). Mosquée par défaut : Essalam de Chalon-sur-Saône (`m-essalam-cs`), seule mosquée de Chalon trouvée sur Mawaqit. Réglable.
 - Pas de `.claude/` (hooks, relecteur) : refus de l'utilisateur maintenu de la vague 1 ; la relecture passe par un agent neuf lancé à la main.
 - Voix : Piper sur le PC (choix de l'utilisateur) ; le projecteur n'a aucun moteur de synthèse vocale.
+- La ROM accorde `WRITE_SECURE_SETTINGS` sans `pm grant` : la coupure automatique est donc active dès l'installation.
 - Droits : l'utilisateur accorde tous les droits sur le projecteur et le PC (coupure de l'ADB, désactivations réversibles, Jellyfin, tâche planifiée).
 
 ## Décisions prises (et pourquoi)

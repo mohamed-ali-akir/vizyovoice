@@ -22,6 +22,7 @@ object CommandCodec {
     fun parse(text: String): Command {
         val kind = text.substringBefore(':')
         val argument = text.substringAfter(':', missingDelimiterValue = "")
+        NO_ARGUMENT[kind]?.let { return it }
         require(argument.isNotEmpty()) { "Missing argument in command '$text'" }
         return when (kind) {
             "set_volume" -> Command.SetVolume(argument.toInt())
@@ -36,6 +37,7 @@ object CommandCodec {
             "run_macro" -> Command.RunMacro(argument)
             "seek_to" -> Command.SeekTo(argument.toInt())
             "seek_by" -> Command.SeekBy(argument.toInt())
+            "open_debugging" -> Command.OpenDebugging(argument.toInt())
             else -> throw IllegalArgumentException("Unknown command kind '$kind' in '$text'")
         }
     }
@@ -53,7 +55,12 @@ object CommandCodec {
             is Command.RunMacro -> "run_macro:${command.name}"
             is Command.SeekTo -> "seek_to:${command.seconds}"
             is Command.SeekBy -> "seek_by:${if (command.seconds > 0) "+" else ""}${command.seconds}"
+            is Command.DisableDebugging -> "disable_debugging"
+            is Command.OpenDebugging -> "open_debugging:${command.minutes}"
         }
+
+    /** Commands written without any argument ("disable_debugging"). */
+    private val NO_ARGUMENT: Map<String, Command> = mapOf("disable_debugging" to Command.DisableDebugging)
 
     private fun parseSearch(argument: String): Command.Search {
         val query = argument.substringAfter(':', missingDelimiterValue = "")

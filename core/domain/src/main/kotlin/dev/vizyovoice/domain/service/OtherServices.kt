@@ -6,6 +6,7 @@ import dev.vizyovoice.domain.model.HubStatus
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.port.inbound.GetStatus
 import dev.vizyovoice.domain.port.inbound.ManageMacros
+import dev.vizyovoice.domain.port.outbound.DebugBridgePort
 import dev.vizyovoice.domain.port.outbound.InterpreterPort
 import dev.vizyovoice.domain.port.outbound.StoragePort
 import dev.vizyovoice.domain.port.outbound.VolumePort
@@ -42,6 +43,7 @@ class GetStatusService(
     private val volume: VolumePort,
     private val available: AvailableActionsProvider,
     private val interpreter: InterpreterPort,
+    private val debugBridge: DebugBridgePort? = null,
 ) : GetStatus {
     override suspend fun invoke(): HubStatus =
         HubStatus(
@@ -49,5 +51,6 @@ class GetStatusService(
             volume = safely(-1) { volume.level() },
             installedApps = available.current().installedApps,
             aiOnline = interpreter.isOnline(),
+            debugBridgeOpen = debugBridge?.let { safely(false) { it.isOpen() } } ?: false,
         )
 }

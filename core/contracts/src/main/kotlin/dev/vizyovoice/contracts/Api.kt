@@ -1,6 +1,8 @@
 package dev.vizyovoice.contracts
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.modules.SerializersModule
+import kotlinx.serialization.modules.polymorphic
 
 /** Wire constants shared by the projector (server) and the phone (client). */
 object Api {
@@ -22,5 +24,17 @@ object Api {
             ignoreUnknownKeys = true
             encodeDefaults = true
             explicitNulls = false
+        }
+
+    /**
+     * Phone side: same format, but a command type added by a newer projector decodes as
+     * [CommandDto.Unsupported] instead of failing the whole response.
+     */
+    val clientJson: Json =
+        Json(json) {
+            serializersModule =
+                SerializersModule {
+                    polymorphic(CommandDto::class) { defaultDeserializer { CommandDto.Unsupported.serializer() } }
+                }
         }
 }
