@@ -56,3 +56,15 @@ Format : contexte → décision → conséquences.
 - **Contexte** : un adaptateur peut lever une exception (DataStore, audio, réseau).
 - **Décision** : les cas d'usage appellent les ports via `safely`, qui transforme l'exception en valeur de repli (jamais d'estimation dangereuse : un volume illisible fait échouer « plus fort » au lieu de supposer 50 %). L'annulation de coroutine est toujours propagée.
 - **Conséquences** : la couche HTTP ne voit jamais d'exception métier ; chaque échec donne un `Feedback` en français.
+
+## ADR-009 — Build release non débogable, sans R8
+
+- **Contexte** : l'appli projecteur doit tenir sous 80 Mo de RAM. Le build debug mesure 100 Mo de PSS sur le projecteur, dont 50 Mo de code non optimisé.
+- **Décision** : un build `release` non débogable, signé avec la clé debug (installation locale uniquement), **sans** minification R8. Il mesure 69 Mo. Le build R8 (33 Mo, APK de 4 Mo) a été écarté : sur le projecteur, il n'a jamais démarré `HubService`. L'essai a eu lieu avant la découverte d'AWBMS (ADR-010), qui pourrait en être la vraie cause.
+- **Conséquences** : APK de 40 Mo. Piste ouverte : réessayer R8 maintenant qu'AWBMS est contourné, avec un démarrage à froid et un redémarrage complet.
+
+## ADR-010 — Contournement d'AWBMS (ROM Allwinner)
+
+- **Contexte** : la ROM du projecteur ignore en silence les démarrages de service des applis hors liste blanche (`dumpsys background`, `enableSkipService:true`). Le serveur ne démarrait donc ni au boot ni après un `force-stop`.
+- **Décision** : à chaque démarrage du processus, l'appli s'ajoute à la liste blanche utilisateur d'AWBMS par un appel binder (`android.aw.IBackgroundManager`, transaction 4, `setUserWhitelist`). Le code est isolé dans `app-projector/service/AwbmsWhitelist.kt` et ne fait rien si le service n'existe pas.
+- **Conséquences** : l'appel remplace la liste blanche utilisateur, vide d'origine sur ce projecteur. Il dépend d'une API privée du constructeur : si une mise à jour de la ROM la retire, le symptôme réapparaîtra (serveur muet au boot) et `docs/DEVICE.md` explique comment le diagnostiquer.

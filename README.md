@@ -14,6 +14,7 @@ Conçu pour un Metronic Vizyo (AOSP Android 11, 1 Go de RAM, télécommande D-pa
 - **Chaîne de responsabilité** pour l'interprétation : Ollama (tool calling, délai de 2,5 s), puis repli sur les règles.
 - **Erreurs métier en valeurs** (`sealed class` + `Outcome`) : aucune exception métier, et chaque échec est expliqué en français.
 - **Sécurité réseau** : appairage par PIN, jeton de 256 bits, filtre d'IP privées, 10 requêtes/s par client, jeton jamais journalisé (testé).
+- **Testé sur l'appareil réel** : volume, lancement d'applis, overlay, minuteur de veille et démarrage au boot vérifiés sur le projecteur (voir [docs/DEVICE.md](docs/DEVICE.md)). Cela a permis de trouver et contourner un gestionnaire d'arrière-plan de la ROM qui bloquait le service sans aucun log.
 - **Qualité outillée** : 326 tests (JUnit 5, Kotest, MockK, Turbine, `testApplication`, `MockEngine`), couverture du domaine ≥ 80 % imposée par Kover, detekt, ktlint, CI GitHub Actions.
 - **Choix mesurés** : un jeu de 50 phrases réelles compare les interpréteurs. Le modèle par défaut a été choisi sur ces chiffres (voir [Mesures](#mesures)).
 
@@ -77,10 +78,16 @@ Le Gradle wrapper est fourni : aucune installation de Gradle n'est nécessaire.
 ./gradlew check assembleDebug
 ```
 
-Cette commande lance detekt, ktlint, tous les tests et la vérification de couverture, puis produit les deux APK :
+Cette commande lance detekt, ktlint, tous les tests et la vérification de couverture, puis produit les deux APK debug :
 
 - `app-projector/build/outputs/apk/debug/app-projector-debug.apk`
 - `app-remote/build/outputs/apk/debug/app-remote-debug.apk`
+
+Pour le projecteur, préférer le build release, non débogable : 69 Mo de RAM au lieu de 100.
+
+```powershell
+./gradlew :app-projector:assembleRelease
+```
 
 ## Configurer Ollama sur le PC
 
@@ -102,7 +109,7 @@ adb connect <IP-projecteur>:5555
 ```
 
 ```powershell
-adb install -r app-projector/build/outputs/apk/debug/app-projector-debug.apk
+adb install -r app-projector/build/outputs/apk/release/app-projector-release.apk
 ```
 
 4. Autoriser l'overlay de retour (le projecteur n'a pas d'écran de réglage pour cette permission) :
@@ -111,15 +118,17 @@ adb install -r app-projector/build/outputs/apk/debug/app-projector-debug.apk
 adb shell appops set dev.vizyovoice.hub SYSTEM_ALERT_WINDOW allow
 ```
 
-5. Activer le service d'accessibilité du minuteur de veille (Paramètres → Accessibilité, ou par ADB) :
+5. Activer le service d'accessibilité du minuteur de veille (Paramètres → Accessibilité, ou par ADB). La commande ADB **remplace** la liste : lire d'abord la valeur actuelle, puis la réécrire en ajoutant le service de VizyoVoice après un `:`. Exemple sur le Vizyo, qui a déjà un service de pointeur souris :
 
 ```powershell
-adb shell settings put secure enabled_accessibility_services dev.vizyovoice.hub/dev.vizyovoice.adapters.android.SleepAccessibilityService
+adb shell settings get secure enabled_accessibility_services
 ```
 
 ```powershell
-adb shell settings put secure accessibility_enabled 1
+adb shell settings put secure enabled_accessibility_services "com.yyl.automouse/com.yyl.automouse.GlobalPointerAccessibilityService:dev.vizyovoice.hub/dev.vizyovoice.adapters.android.SleepAccessibilityService"
 ```
+
+Android désactive ce service à chaque mise à jour de l'APK : il faut le réactiver après chaque `adb install -r`.
 
 6. Lancer VizyoHub une fois. Il redémarre ensuite seul à chaque allumage (`BOOT_COMPLETED`).
 
@@ -177,12 +186,15 @@ Les règles échouent sur les phrases libres (« on se regarde des vidéos de ch
 
 | Mesure sur le projecteur | Valeur |
 |---|---|
-| RAM de VizyoHub (`dumpsys meminfo`, PSS total) | à mesurer dès que le projecteur est connecté (objectif < 80 Mo) |
-| Taille des APK debug | VizyoHub 53 Mo, VizyoRemote 30 Mo (non minifiés) |
+| RAM de VizyoHub, build release (`dumpsys meminfo`, PSS total) | **69 Mo** (objectif < 80 Mo ; build debug : 100 Mo) |
+| « mets le son à 30 et lance youtube », de la requête à la réponse | 1,85 s |
+| « pause » | 1,0 s |
+| Taille des APK | VizyoHub 40 Mo (release), VizyoRemote 30 Mo (debug), non minifiés |
 
 ## Limites connues
 
-- **Extinction** : une appli non système ne peut pas éteindre le projecteur. Le minuteur met la vidéo en pause puis verrouille l'écran (`GLOBAL_ACTION_LOCK_SCREEN`). Il faut pour cela le service d'accessibilité.
+- **Extinction** : une appli non système ne peut pas éteindre le projecteur. Le minuteur met la vidéo en pause puis verrouille l'écran (`GLOBAL_ACTION_LOCK_SCREEN`). Sur le Vizyo, cela met l'appareil en veille complète. Il faut pour cela le service d'accessibilité.
+- **ROM Allwinner** : le gestionnaire d'arrière-plan AWBMS est contourné par une API privée du constructeur (ADR-010). Une mise à jour de la ROM pourrait casser ce contournement.
 - **Recherche Netflix** : aucun deep link de recherche fiable. « Cherche X sur Netflix » lance Netflix et l'indique dans le message.
 - **Overlay** : la permission `SYSTEM_ALERT_WINDOW` s'accorde par ADB. Sans elle, le retour s'affiche dans un Toast.
 - **HTTP en clair sur le réseau local** : le jeton Bearer circule sans TLS. Le risque est limité à un réseau domestique de confiance (filtre d'IP privées).
