@@ -45,6 +45,20 @@ sealed interface CommandDto {
         val latest: Boolean = false,
     ) : CommandDto
 
+    /** Moves the playing video to [seconds] from its start. */
+    @Serializable
+    @SerialName("seek_to")
+    data class SeekTo(
+        val seconds: Int,
+    ) : CommandDto
+
+    /** Moves the playing video by [seconds], negative = back. */
+    @Serializable
+    @SerialName("seek_by")
+    data class SeekBy(
+        val seconds: Int,
+    ) : CommandDto
+
     @Serializable
     @SerialName("media")
     data class Media(

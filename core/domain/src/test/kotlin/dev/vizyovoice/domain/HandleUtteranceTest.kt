@@ -162,6 +162,10 @@ class HandleUtteranceTest {
             val crashingMedia =
                 object : dev.vizyovoice.domain.port.outbound.MediaPort {
                     override suspend fun send(action: MediaAction): Boolean = error("boom")
+
+                    override suspend fun seekTo(positionMillis: Long): Boolean = error("boom")
+
+                    override suspend fun seekBy(deltaMillis: Long): Boolean = error("boom")
                 }
             val executor = CommandExecutor(volume, launcher, crashingMedia, timer, storage, validator, FakeVideoFinder())
             val service = HandleUtteranceService(interpreter, available, CommandPipeline(storage, validator, executor, hub))
@@ -203,7 +207,17 @@ class HandleUtteranceTest {
     fun `all media actions have a phrase`() =
         runTest {
             understood(*MediaAction.entries.map { Command.Media(it) }.toTypedArray())
-            handle("tout").message shouldBe "Lecture, Pause, Avance rapide, Retour en arrière"
+            handle("tout").message shouldBe "Lecture, Pause, Avance de 30 s, Retour de 30 s"
+        }
+
+    @Test
+    fun `fast forward and rewind fall back to media keys when no player accepts a seek`() =
+        runTest {
+            media.seekOk = false
+            understood(Command.Media(MediaAction.SEEK_FWD), Command.Media(MediaAction.SEEK_BACK))
+
+            handle("avance puis recule").message shouldBe "Avance rapide, Retour en arrière"
+            log.calls shouldContainExactly listOf("seekBy:30000", "media:SEEK_FWD", "seekBy:-30000", "media:SEEK_BACK")
         }
 
     @Test

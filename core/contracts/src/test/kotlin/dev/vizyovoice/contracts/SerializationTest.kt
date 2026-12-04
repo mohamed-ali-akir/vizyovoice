@@ -25,9 +25,18 @@ class SerializationTest {
                 CommandDto.SleepTimer(30),
                 CommandDto.ShowMessage("Bonne nuit"),
                 CommandDto.RunMacro("mode film"),
+                CommandDto.PlayVideo("MrBeast", latest = true),
+                CommandDto.SeekTo(600),
+                CommandDto.SeekBy(-30),
             )
         val macro = MacroDto("tout", all)
         json.decodeFromString(MacroDto.serializer(), json.encodeToString(MacroDto.serializer(), macro)) shouldBe macro
+    }
+
+    @Test
+    fun `seek commands use snake_case type names`() {
+        json.encodeToString(CommandDto.serializer(), CommandDto.SeekTo(600)) shouldBe """{"type":"seek_to","seconds":600}"""
+        json.encodeToString(CommandDto.serializer(), CommandDto.SeekBy(-30)) shouldBe """{"type":"seek_by","seconds":-30}"""
     }
 
     @Test

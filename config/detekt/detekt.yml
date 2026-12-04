@@ -5,6 +5,9 @@ naming:
   TopLevelPropertyNaming:
     constantPattern: '[A-Z][A-Za-z0-9_]*'
 complexity:
+  # Exhaustive one-line mappings over the sealed Command type are not branching logic.
+  CyclomaticComplexMethod:
+    ignoreSimpleWhenEntries: true
   LongParameterList:
     functionThreshold: 8
     constructorThreshold: 10

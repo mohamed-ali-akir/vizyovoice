@@ -101,6 +101,8 @@ class OllamaInterpreterTest {
                     "search",
                     "play_video",
                     "media",
+                    "seek_to",
+                    "seek_by",
                     "sleep_timer",
                     "show_message",
                     "run_macro",
@@ -115,7 +117,7 @@ class OllamaInterpreterTest {
                     .jsonObject["name"]!!
                     .jsonPrimitive.content
             }
-        names shouldContainExactly listOf("set_volume", "adjust_volume", "media", "sleep_timer", "show_message")
+        names shouldContainExactly listOf("set_volume", "adjust_volume", "media", "seek_to", "seek_by", "sleep_timer", "show_message")
     }
 
     @Test
@@ -140,6 +142,39 @@ class OllamaInterpreterTest {
                         Command.PlayVideo("cuisine"),
                     ),
                 )
+        }
+
+    @Test
+    fun `seek calls add up hours, minutes and seconds, back is negative`(): Unit =
+        runBlocking {
+            val result =
+                interpreter {
+                    json(
+                        chatAnswer(
+                            """{"function":{"name":"seek_to","arguments":{"hours":1,"minutes":20,"seconds":0}}},
+                               {"function":{"name":"seek_to","arguments":{"minutes":"10"}}},
+                               {"function":{"name":"seek_by","arguments":{"direction":"FORWARD","minutes":2,"seconds":0}}},
+                               {"function":{"name":"seek_by","arguments":{"direction":"back","minutes":0,"seconds":30}}}""",
+                        ),
+                    )
+                }.interpret("…", available)
+
+            result shouldBe
+                Interpretation.Understood(
+                    listOf(Command.SeekTo(4800), Command.SeekTo(600), Command.SeekBy(120), Command.SeekBy(-30)),
+                )
+        }
+
+    @Test
+    fun `unusable seek arguments fall back to the rules`(): Unit =
+        runBlocking {
+            for (args in listOf("{}", """{"direction":"UP","seconds":5}""", """{"hours":9999999}""")) {
+                val result =
+                    interpreter {
+                        json(chatAnswer("""{"function":{"name":"seek_${if ("direction" in args) "by" else "to"}","arguments":$args}}"""))
+                    }.interpret("…", available)
+                (result is Interpretation.Unavailable) shouldBe true
+            }
         }
 
     @Test

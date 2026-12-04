@@ -27,6 +27,12 @@ sealed class DomainError(
         val delta: Int,
     ) : DomainError("La variation de volume doit être entre 1 et ${Limits.MAX_VOLUME_DELTA} points (reçu : $delta).")
 
+    data class SeekOutOfRange(
+        val seconds: Int,
+    ) : DomainError(
+            "Le déplacement dans la vidéo doit faire entre 1 seconde et ${Limits.MAX_SEEK_HOURS} heures (reçu : $seconds s).",
+        )
+
     data class SleepTimerOutOfRange(
         val minutes: Int,
     ) : DomainError("Le minuteur doit être entre ${Limits.SLEEP_MINUTES.first} et ${Limits.SLEEP_MINUTES.last} minutes (reçu : $minutes).")

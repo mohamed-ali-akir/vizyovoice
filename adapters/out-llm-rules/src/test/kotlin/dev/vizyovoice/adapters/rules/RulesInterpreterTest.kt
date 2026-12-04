@@ -145,6 +145,37 @@ class RulesInterpreterTest {
     }
 
     @Test
+    fun `moves to a position in the video`() {
+        commandsOf("mets la vidéo à 10 minutes") shouldBe listOf(Command.SeekTo(600))
+        commandsOf("va à 1 heure 20") shouldBe listOf(Command.SeekTo(4800))
+        commandsOf("mets le film à 1h30") shouldBe listOf(Command.SeekTo(5400))
+        commandsOf("avance à 10 minutes et 30 secondes") shouldBe listOf(Command.SeekTo(630))
+        commandsOf("à 2 minutes 15") shouldBe listOf(Command.SeekTo(135))
+        commandsOf("reviens au début") shouldBe listOf(Command.SeekTo(0))
+        commandsOf("recommence la vidéo depuis le début") shouldBe listOf(Command.SeekTo(0))
+        commandsOf("mets la vidéo à une heure et demie") shouldBe listOf(Command.SeekTo(5400))
+    }
+
+    @Test
+    fun `moves by a duration, forward or back`() {
+        commandsOf("avance de 2 minutes") shouldBe listOf(Command.SeekBy(120))
+        commandsOf("avance la vidéo de 5 minutes et 30 secondes") shouldBe listOf(Command.SeekBy(330))
+        commandsOf("recule de trente secondes") shouldBe listOf(Command.SeekBy(-30))
+        commandsOf("reviens en arrière de 1 minute") shouldBe listOf(Command.SeekBy(-60))
+        commandsOf("avance de 10 minutes et mets pause") shouldBe listOf(Command.SeekBy(600), Media(MediaAction.PAUSE))
+    }
+
+    @Test
+    fun `volume levels stay volume, not positions`() {
+        commandsOf("monte le son à 70") shouldBe listOf(Command.SetVolume(70))
+        commandsOf("baisse le son à 10") shouldBe listOf(Command.SetVolume(10))
+        commandsOf("monte le son de 50") shouldBe listOf(Command.AdjustVolume(50))
+        commandsOf("éteins dans 30 minutes et mets pause") shouldBe listOf(SleepTimer(30), Media(MediaAction.PAUSE))
+        interpret("mets à 40") shouldBe Interpretation.NotUnderstood()
+        interpret("avance de beaucoup") shouldBe Interpretation.NotUnderstood()
+    }
+
+    @Test
     fun `does not read numbers inside search queries`() {
         commandsOf("cherche les quatre saisons") shouldBe listOf(Search(KnownApp.YOUTUBE, "les quatre saisons"))
     }
@@ -191,7 +222,8 @@ class RulesInterpreterTest {
                 arguments("play", Media(MediaAction.PLAY)),
                 arguments("continue", Media(MediaAction.PLAY)),
                 arguments("avance", Media(MediaAction.SEEK_FWD)),
-                arguments("avance de 30 secondes", Media(MediaAction.SEEK_FWD)),
+                arguments("avance de 30 secondes", Command.SeekBy(30)),
+                arguments("avance rapide", Media(MediaAction.SEEK_FWD)),
                 arguments("recule", Media(MediaAction.SEEK_BACK)),
                 arguments("reviens en arrière", Media(MediaAction.SEEK_BACK)),
                 arguments("reviens un peu en arrière", Media(MediaAction.SEEK_BACK)),

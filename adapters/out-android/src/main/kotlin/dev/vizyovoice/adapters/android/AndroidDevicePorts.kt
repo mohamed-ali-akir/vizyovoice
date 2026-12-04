@@ -119,6 +119,11 @@ class AndroidMedia(
     context: Context,
 ) : MediaPort {
     private val audio = context.getSystemService(AudioManager::class.java)
+    private val sessions = PlayerSessions(context)
+
+    override suspend fun seekTo(positionMillis: Long): Boolean = withContext(Dispatchers.Default) { sessions.seekTo(positionMillis) }
+
+    override suspend fun seekBy(deltaMillis: Long): Boolean = withContext(Dispatchers.Default) { sessions.seekBy(deltaMillis) }
 
     override suspend fun send(action: MediaAction): Boolean {
         val code =

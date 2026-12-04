@@ -10,7 +10,7 @@ sealed interface Command {
         val level: Int,
     ) : Command
 
-    /** Relative volume change, -30..+30 points (0 excluded). */
+    /** Relative volume change, -100..+100 points (0 excluded); the result is clamped to 0..100 %. */
     data class AdjustVolume(
         val delta: Int,
     ) : Command
@@ -49,6 +49,16 @@ sealed interface Command {
 
     data class RunMacro(
         val name: String,
+    ) : Command
+
+    /** Moves the playing video to an absolute position ("mets la vidéo à 10 minutes"), 0..6 h. */
+    data class SeekTo(
+        val seconds: Int,
+    ) : Command
+
+    /** Moves the playing video forward (positive) or back (negative), at most 6 h, 0 excluded. */
+    data class SeekBy(
+        val seconds: Int,
     ) : Command
 }
 

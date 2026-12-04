@@ -94,10 +94,21 @@ class FakeVideoFinder(
 class FakeMedia(
     private val log: DeviceLog = DeviceLog(),
     var ok: Boolean = true,
+    var seekOk: Boolean = true,
 ) : MediaPort {
     override suspend fun send(action: MediaAction): Boolean {
         log.calls += "media:$action"
         return ok
+    }
+
+    override suspend fun seekTo(positionMillis: Long): Boolean {
+        log.calls += "seekTo:$positionMillis"
+        return seekOk
+    }
+
+    override suspend fun seekBy(deltaMillis: Long): Boolean {
+        log.calls += "seekBy:$deltaMillis"
+        return seekOk
     }
 }
 

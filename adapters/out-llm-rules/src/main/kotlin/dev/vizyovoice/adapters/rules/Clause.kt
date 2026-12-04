@@ -29,6 +29,7 @@ internal class Clause(
 internal object ClauseSplitter {
     private val CONNECTORS = setOf("et", "puis", "ensuite")
     private val HALVES = setOf("demi", "demie")
+    private val TIME_UNITS = setOf("heure", "heures", "h", "minute", "minutes", "min", "mn")
 
     fun split(text: String): List<Clause> {
         val source = Tokenizer.nfc(text)
@@ -56,11 +57,14 @@ internal object ClauseSplitter {
         return key != "et" || !joinsQuantity(tokens.getOrNull(index - 1)?.key, tokens.getOrNull(index + 1)?.key)
     }
 
-    /** "vingt et un", "une heure et demie": here "et" belongs to a quantity, not a new instruction. */
+    /** "vingt et un", "une heure et demie", "2 minutes et 30 secondes": here "et" belongs to a quantity. */
     private fun joinsQuantity(
         previous: String?,
         next: String?,
-    ): Boolean = (FrenchNumbers.isTens(previous) && FrenchNumbers.canFollowEt(next)) || next in HALVES
+    ): Boolean =
+        (FrenchNumbers.isTens(previous) && FrenchNumbers.canFollowEt(next)) ||
+            next in HALVES ||
+            (previous in TIME_UNITS && FrenchNumbers.startsNumber(next))
 }
 
 /** Politeness and hesitation words that carry no instruction. */

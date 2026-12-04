@@ -4,12 +4,10 @@ import dev.vizyovoice.domain.model.AvailableActions
 import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.MediaAction
 
-/** "pause", "reprends", "avance", "reviens en arrière"… → media keys. */
+/** "pause", "reprends", "avance", "reviens en arrière"… → media actions; "avance de 2 minutes" → a move by that duration. */
 internal object MediaRule : ClauseRule {
-    private const val TARGET = "(?: (?:la video|le film|la lecture|l episode|la musique))?"
-
-    /** Seek amounts are ignored: the device seeks by its own step. */
-    private const val AMOUNT = "(?: (?:de )?\\d+ (?:secondes?|sec|s|minutes?|min|mn))?"
+    private const val TARGET = "(?: (?:la video|le film|la lecture|l episode|la musique))?(?: rapide(?:ment)?)?"
+    private const val AMOUNT = "(?: (?:de |d )?(?<amount>.+))?"
 
     private val SOFTENERS = Regex("\\b(?:un petit peu|un peu)\\b")
     private val SPACES = Regex(" +")
@@ -20,7 +18,10 @@ internal object MediaRule : ClauseRule {
             Regex("(?:reprends|reprend|reprendre|continue|continuer|relance|relancer|joue|play|lecture|$PUT (?:en )?lecture)$TARGET") to
                 MediaAction.PLAY,
             Regex("(?:enleve|enlever|retire|retirer) (?:la )?pause") to MediaAction.PLAY,
-            Regex("(?:avance|avances|avancer|va plus loin|saute)$TARGET$AMOUNT") to MediaAction.SEEK_FWD,
+        )
+    private val SEEKS =
+        listOf(
+            Regex("(?:avance|avances|avancer|va plus loin|saute|sauter)$TARGET$AMOUNT") to MediaAction.SEEK_FWD,
             Regex("(?:recule|recules|reculer|rembobine|rembobiner|(?:reviens|revenir|retourne|retour|va) en arriere)$TARGET$AMOUNT") to
                 MediaAction.SEEK_BACK,
         )
@@ -34,7 +35,17 @@ internal object MediaRule : ClauseRule {
                 .replace(SOFTENERS, " ")
                 .replace(SPACES, " ")
                 .trim()
-        return PATTERNS.firstOrNull { (pattern, _) -> pattern.matches(text) }?.let { Command.Media(it.second) }
+        return PATTERNS.firstOrNull { (pattern, _) -> pattern.matches(text) }?.let { Command.Media(it.second) } ?: seek(text)
+    }
+
+    /** "avance à 10 minutes" is a position, left to [SeekToRule]; an unreadable amount is not understood. */
+    private fun seek(text: String): Command? {
+        for ((pattern, action) in SEEKS) {
+            val match = pattern.matchEntire(text) ?: continue
+            val amount = match.groups["amount"]?.value ?: return Command.Media(action)
+            return Durations.secondsOf(amount)?.let { Command.SeekBy(if (action == MediaAction.SEEK_BACK) -it else it) }
+        }
+        return null
     }
 }
 

@@ -36,13 +36,13 @@ class CommandValidatorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = [-30, -1, 1, 30])
-    fun `volume delta within 30 points is accepted`(delta: Int) {
+    @ValueSource(ints = [-100, -30, -1, 1, 70, 100])
+    fun `volume delta up to 100 points is accepted`(delta: Int) {
         check(Command.AdjustVolume(delta)).shouldBeInstanceOf<Outcome.Success<Command>>()
     }
 
     @ParameterizedTest
-    @ValueSource(ints = [-31, 0, 31])
+    @ValueSource(ints = [-101, 0, 101])
     fun `zero or too large delta is rejected`(delta: Int) {
         check(Command.AdjustVolume(delta)).errorOrNull() shouldBe DomainError.VolumeDeltaOutOfRange(delta)
     }

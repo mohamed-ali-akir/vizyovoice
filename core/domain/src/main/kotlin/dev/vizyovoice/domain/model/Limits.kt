@@ -3,7 +3,12 @@ package dev.vizyovoice.domain.model
 /** Business bounds, in one place so validators, tool schemas and docs agree. */
 object Limits {
     val VOLUME = 0..100
-    const val MAX_VOLUME_DELTA = 30
+    const val MAX_VOLUME_DELTA = 100
+    const val MAX_SEEK_HOURS = 6
+    const val MAX_SEEK_SECONDS = MAX_SEEK_HOURS * 60 * 60
+
+    /** Step of "avance" / "recule" without a duration. */
+    const val DEFAULT_SEEK_SECONDS = 30
     val SLEEP_MINUTES = 1..240
     const val MAX_MESSAGE_LENGTH = 200
     const val MAX_QUERY_LENGTH = 100

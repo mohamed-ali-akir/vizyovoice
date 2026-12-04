@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sleep_service_label">VizyoVoice — minuteur de veille</string>
+    <string name="media_access_label">VizyoVoice — avance dans les vidéos</string>
     <string name="sleep_service_description">Permet à VizyoVoice de mettre le projecteur en veille à la fin du minuteur. Le service ne lit pas l\'écran.</string>
 </resources>

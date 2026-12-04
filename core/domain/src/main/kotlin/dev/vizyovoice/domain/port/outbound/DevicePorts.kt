@@ -43,6 +43,12 @@ enum class SearchResult {
 
 interface MediaPort {
     suspend fun send(action: MediaAction): Boolean
+
+    /** Moves the playing media to [positionMillis]; false when no player accepts it. */
+    suspend fun seekTo(positionMillis: Long): Boolean
+
+    /** Moves the playing media by [deltaMillis] (negative = back); false when no player accepts it. */
+    suspend fun seekBy(deltaMillis: Long): Boolean
 }
 
 interface OverlayPort {

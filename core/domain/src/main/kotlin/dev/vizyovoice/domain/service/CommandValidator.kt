@@ -69,17 +69,7 @@ class CommandValidator {
         available: AvailableActions,
     ): Outcome<Command> {
         val error: DomainError? =
-            when (command) {
-                is Command.SetVolume -> {
-                    DomainError.VolumeOutOfRange(command.level).takeUnless { command.level in Limits.VOLUME }
-                }
-
-                is Command.AdjustVolume -> {
-                    DomainError
-                        .VolumeDeltaOutOfRange(command.delta)
-                        .takeUnless { command.delta != 0 && command.delta in -Limits.MAX_VOLUME_DELTA..Limits.MAX_VOLUME_DELTA }
-                }
-
+            rangeError(command) ?: when (command) {
                 is Command.LaunchApp -> {
                     appError(command.app, available)
                 }
@@ -92,14 +82,6 @@ class CommandValidator {
                     appError(KnownApp.YOUTUBE, available) ?: queryError(command.query)
                 }
 
-                is Command.Media -> {
-                    null
-                }
-
-                is Command.SleepTimer -> {
-                    DomainError.SleepTimerOutOfRange(command.minutes).takeUnless { command.minutes in Limits.SLEEP_MINUTES }
-                }
-
                 is Command.ShowMessage -> {
                     messageError(command.text)
                 }
@@ -109,9 +91,45 @@ class CommandValidator {
                         .UnknownMacro(command.name)
                         .takeUnless { Macro.normalizeName(command.name) in available.macroNames }
                 }
+
+                else -> {
+                    null
+                }
             }
         return if (error == null) Outcome.Success(command) else Outcome.Failure(error)
     }
+
+    /** Numeric bounds: volume, sleep timer, position in a video. */
+    private fun rangeError(command: Command): DomainError? =
+        when (command) {
+            is Command.SetVolume -> {
+                DomainError.VolumeOutOfRange(command.level).takeUnless { command.level in Limits.VOLUME }
+            }
+
+            is Command.AdjustVolume -> {
+                DomainError
+                    .VolumeDeltaOutOfRange(command.delta)
+                    .takeUnless { command.delta != 0 && command.delta in -Limits.MAX_VOLUME_DELTA..Limits.MAX_VOLUME_DELTA }
+            }
+
+            is Command.SleepTimer -> {
+                DomainError.SleepTimerOutOfRange(command.minutes).takeUnless { command.minutes in Limits.SLEEP_MINUTES }
+            }
+
+            is Command.SeekTo -> {
+                DomainError.SeekOutOfRange(command.seconds).takeUnless { command.seconds in 0..Limits.MAX_SEEK_SECONDS }
+            }
+
+            is Command.SeekBy -> {
+                DomainError
+                    .SeekOutOfRange(command.seconds)
+                    .takeUnless { command.seconds != 0 && command.seconds in -Limits.MAX_SEEK_SECONDS..Limits.MAX_SEEK_SECONDS }
+            }
+
+            else -> {
+                null
+            }
+        }
 
     private fun validateAll(
         commands: List<Command>,

@@ -5,6 +5,7 @@ import dev.vizyovoice.domain.error.Outcome
 import dev.vizyovoice.domain.model.AvailableActions
 import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.KnownApp
+import dev.vizyovoice.domain.model.Limits
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.port.outbound.AppLauncherPort
@@ -99,7 +100,15 @@ class CommandExecutor(
             }
 
             is Command.Media -> {
-                done(safely(false) { media.send(command.action) }, command.action.phrase(), command)
+                media(command)
+            }
+
+            is Command.SeekTo -> {
+                seek(safely(false) { media.seekTo(command.seconds * MILLIS) }, "Lecture à ${clock(command.seconds)}", command)
+            }
+
+            is Command.SeekBy -> {
+                seek(safely(false) { media.seekBy(command.seconds * MILLIS) }, seekPhrase(command.seconds), command)
             }
 
             is Command.SleepTimer -> {
@@ -114,6 +123,24 @@ class CommandExecutor(
                 runMacro(command, available)
             }
         }
+
+    /** "avance" / "recule" without a duration: a fixed step through the player, the media key only as a last resort. */
+    private suspend fun media(command: Command.Media): Step {
+        val step =
+            when (command.action) {
+                MediaAction.SEEK_FWD -> Limits.DEFAULT_SEEK_SECONDS
+                MediaAction.SEEK_BACK -> -Limits.DEFAULT_SEEK_SECONDS
+                else -> null
+            }
+        if (step != null && safely(false) { media.seekBy(step * MILLIS) }) return Step.Done(seekPhrase(step))
+        return done(safely(false) { media.send(command.action) }, command.action.phrase(), command)
+    }
+
+    private fun seek(
+        ok: Boolean,
+        phrase: String,
+        command: Command,
+    ): Step = if (ok) Step.Done(phrase) else Step.Failed(DomainError.ExecutionFailed(command.describe()))
 
     private suspend fun setVolume(level: Int): Step {
         if (!safely(false) { volume.setLevel(level) }) return Step.Failed(DomainError.ExecutionFailed("volume"))
@@ -192,6 +219,7 @@ class CommandExecutor(
     private companion object {
         const val MAX_LEVEL = 100
         const val MAX_TITLE_LENGTH = 80
+        const val MILLIS = 1000L
     }
 }
 
@@ -213,4 +241,28 @@ internal fun Command.describe(): String =
         is Command.SleepTimer -> "minuteur de veille"
         is Command.ShowMessage -> "message"
         is Command.RunMacro -> "macro « $name »"
+        is Command.SeekTo, is Command.SeekBy -> "déplacement dans la vidéo (aucune vidéo en lecture ?)"
     }
+
+private const val SECONDS_PER_MINUTE = 60
+private const val SECONDS_PER_HOUR = 3600
+
+/** 600 → "10:00", 4830 → "1:20:30". */
+internal fun clock(seconds: Int): String {
+    val h = seconds / SECONDS_PER_HOUR
+    val m = seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
+    val s = seconds % SECONDS_PER_MINUTE
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+}
+
+/** 120 → "Avance de 2 min", -30 → "Retour de 30 s", 90 → "Avance de 1 min 30 s". */
+internal fun seekPhrase(seconds: Int): String {
+    val amount = kotlin.math.abs(seconds)
+    val parts =
+        listOfNotNull(
+            (amount / SECONDS_PER_HOUR).takeIf { it > 0 }?.let { "$it h" },
+            (amount % SECONDS_PER_HOUR / SECONDS_PER_MINUTE).takeIf { it > 0 }?.let { "$it min" },
+            (amount % SECONDS_PER_MINUTE).takeIf { it > 0 }?.let { "$it s" },
+        )
+    return (if (seconds > 0) "Avance de " else "Retour de ") + parts.joinToString(" ")
+}

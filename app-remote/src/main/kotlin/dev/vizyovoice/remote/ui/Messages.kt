@@ -84,6 +84,14 @@ fun CommandDto.describe(): UiText =
             UiText.Res(action.labelRes())
         }
 
+        is CommandDto.SeekTo -> {
+            UiText.Res(R.string.command_seek_to, listOf(clock(seconds)))
+        }
+
+        is CommandDto.SeekBy -> {
+            seekText(seconds)
+        }
+
         is CommandDto.SleepTimer -> {
             UiText.Res(R.string.command_sleep_timer, listOf(minutes))
         }
@@ -163,3 +171,17 @@ fun speechErrorMessage(code: Int): Int? =
             R.string.speech_error_generic
         }
     }
+
+private fun seekText(seconds: Int): UiText =
+    UiText.Res(if (seconds >= 0) R.string.command_seek_forward else R.string.command_seek_back, listOf(clock(abs(seconds))))
+
+/** 600 → "10:00", 4830 → "1:20:30". */
+internal fun clock(seconds: Int): String {
+    val h = seconds / SECONDS_PER_HOUR
+    val m = seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
+    val s = seconds % SECONDS_PER_MINUTE
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+}
+
+private const val SECONDS_PER_MINUTE = 60
+private const val SECONDS_PER_HOUR = 3600

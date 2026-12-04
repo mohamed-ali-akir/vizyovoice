@@ -44,6 +44,18 @@ internal sealed interface StoredCommand {
     ) : StoredCommand
 
     @Serializable
+    @SerialName("seek_to")
+    data class SeekTo(
+        val seconds: Int,
+    ) : StoredCommand
+
+    @Serializable
+    @SerialName("seek_by")
+    data class SeekBy(
+        val seconds: Int,
+    ) : StoredCommand
+
+    @Serializable
     @SerialName("media")
     data class Media(
         val action: String,
@@ -92,6 +104,8 @@ internal fun Command.toStored(): StoredCommand =
         is Command.SleepTimer -> StoredCommand.SleepTimer(minutes)
         is Command.ShowMessage -> StoredCommand.ShowMessage(text)
         is Command.RunMacro -> StoredCommand.RunMacro(name)
+        is Command.SeekTo -> StoredCommand.SeekTo(seconds)
+        is Command.SeekBy -> StoredCommand.SeekBy(seconds)
     }
 
 /** Returns null for entries written by a future version with an unknown app or action. */
@@ -106,6 +120,8 @@ internal fun StoredCommand.toDomain(): Command? =
         is StoredCommand.SleepTimer -> Command.SleepTimer(minutes)
         is StoredCommand.ShowMessage -> Command.ShowMessage(text)
         is StoredCommand.RunMacro -> Command.RunMacro(name)
+        is StoredCommand.SeekTo -> Command.SeekTo(seconds)
+        is StoredCommand.SeekBy -> Command.SeekBy(seconds)
     }
 
 private fun String.knownApp(): KnownApp? = KnownApp.entries.firstOrNull { it.name == this }

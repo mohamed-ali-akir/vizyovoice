@@ -33,5 +33,16 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/sleep_accessibility_service" />
         </service>
+
+        <!-- Seeking in YouTube: notification access lets the app drive media sessions. See docs/DEVICE.md to grant it. -->
+        <service
+            android:name=".MediaSessionAccess"
+            android:exported="true"
+            android:label="@string/media_access_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

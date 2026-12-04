@@ -42,6 +42,10 @@ internal object FrenchNumbers {
     /** "un" and "une" alone are articles far more often than numbers ("un peu plus fort"): they stay words. */
     private val LONE_ARTICLES = setOf("un", "une")
 
+    /** Digits or a number word that can start a number ("trente", "2", "une"). */
+    fun startsNumber(word: String?): Boolean =
+        word != null && ((word.isNotEmpty() && word.all(Char::isDigit)) || word in UNITS || word in TENS || word in HUNDREDS)
+
     fun toDigits(words: List<String>): List<String> {
         val result = mutableListOf<String>()
         var index = 0

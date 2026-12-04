@@ -58,6 +58,8 @@ internal fun CommandDto.toDomain(): Command =
         is CommandDto.SleepTimer -> Command.SleepTimer(minutes)
         is CommandDto.ShowMessage -> Command.ShowMessage(text)
         is CommandDto.RunMacro -> Command.RunMacro(name)
+        is CommandDto.SeekTo -> Command.SeekTo(seconds)
+        is CommandDto.SeekBy -> Command.SeekBy(seconds)
     }
 
 internal fun Command.toDto(): CommandDto =
@@ -71,6 +73,8 @@ internal fun Command.toDto(): CommandDto =
         is Command.SleepTimer -> CommandDto.SleepTimer(minutes)
         is Command.ShowMessage -> CommandDto.ShowMessage(text)
         is Command.RunMacro -> CommandDto.RunMacro(name)
+        is Command.SeekTo -> CommandDto.SeekTo(seconds)
+        is Command.SeekBy -> CommandDto.SeekBy(seconds)
     }
 
 /** Stable, client-facing code of a business error (class name in snake_case). */

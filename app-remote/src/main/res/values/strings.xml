@@ -89,6 +89,9 @@
     <string name="command_launch_app">Lancer %1$s</string>
     <string name="command_play_video">Lire une vidéo « %1$s » sur YouTube</string>
     <string name="command_play_latest">Lire la dernière vidéo de %1$s</string>
+    <string name="command_seek_to">Aller à %1$s dans la vidéo</string>
+    <string name="command_seek_forward">Avancer de %1$s</string>
+    <string name="command_seek_back">Reculer de %1$s</string>
     <string name="command_search">Rechercher « %1$s » sur %2$s</string>
     <string name="command_sleep_timer">Minuteur de %1$d min</string>
     <string name="command_show_message">Message « %1$s »</string>

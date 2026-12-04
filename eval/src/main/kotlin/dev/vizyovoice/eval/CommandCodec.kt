@@ -34,6 +34,8 @@ object CommandCodec {
             "sleep_timer" -> Command.SleepTimer(argument.toInt())
             "show_message" -> Command.ShowMessage(argument)
             "run_macro" -> Command.RunMacro(argument)
+            "seek_to" -> Command.SeekTo(argument.toInt())
+            "seek_by" -> Command.SeekBy(argument.toInt())
             else -> throw IllegalArgumentException("Unknown command kind '$kind' in '$text'")
         }
     }
@@ -49,6 +51,8 @@ object CommandCodec {
             is Command.SleepTimer -> "sleep_timer:${command.minutes}"
             is Command.ShowMessage -> "show_message:${command.text}"
             is Command.RunMacro -> "run_macro:${command.name}"
+            is Command.SeekTo -> "seek_to:${command.seconds}"
+            is Command.SeekBy -> "seek_by:${if (command.seconds > 0) "+" else ""}${command.seconds}"
         }
 
     private fun parseSearch(argument: String): Command.Search {
