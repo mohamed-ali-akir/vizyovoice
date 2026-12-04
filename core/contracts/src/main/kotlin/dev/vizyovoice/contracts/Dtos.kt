@@ -1,0 +1,115 @@
+package dev.vizyovoice.contracts
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class AppDto { YOUTUBE, NETFLIX, KODI, SMARTTUBE }
+
+@Serializable
+enum class MediaActionDto { PLAY, PAUSE, SEEK_FWD, SEEK_BACK }
+
+/** Wire form of a command. Mapped explicitly to the domain by the HTTP adapter. */
+@Serializable
+sealed interface CommandDto {
+    @Serializable
+    @SerialName("set_volume")
+    data class SetVolume(
+        val level: Int,
+    ) : CommandDto
+
+    @Serializable
+    @SerialName("adjust_volume")
+    data class AdjustVolume(
+        val delta: Int,
+    ) : CommandDto
+
+    @Serializable
+    @SerialName("launch_app")
+    data class LaunchApp(
+        val app: AppDto,
+    ) : CommandDto
+
+    @Serializable
+    @SerialName("search")
+    data class Search(
+        val app: AppDto,
+        val query: String,
+    ) : CommandDto
+
+    @Serializable
+    @SerialName("media")
+    data class Media(
+        val action: MediaActionDto,
+    ) : CommandDto
+
+    @Serializable
+    @SerialName("sleep_timer")
+    data class SleepTimer(
+        val minutes: Int,
+    ) : CommandDto
+
+    @Serializable
+    @SerialName("show_message")
+    data class ShowMessage(
+        val text: String,
+    ) : CommandDto
+
+    @Serializable
+    @SerialName("run_macro")
+    data class RunMacro(
+        val name: String,
+    ) : CommandDto
+}
+
+@Serializable
+data class PairRequest(
+    val pin: String,
+    val deviceName: String = "",
+)
+
+@Serializable
+data class PairResponse(
+    val token: String,
+)
+
+@Serializable
+data class UtteranceRequest(
+    val text: String,
+)
+
+@Serializable
+data class CommandRequest(
+    val command: CommandDto,
+)
+
+@Serializable
+data class FeedbackDto(
+    val success: Boolean,
+    val message: String,
+    val executed: List<CommandDto> = emptyList(),
+    val offline: Boolean = false,
+    val errorCode: String? = null,
+    val utterance: String? = null,
+)
+
+@Serializable
+data class StatusDto(
+    val version: String,
+    val volume: Int,
+    val installedApps: List<AppDto>,
+    val aiOnline: Boolean,
+)
+
+@Serializable
+data class MacroDto(
+    val name: String,
+    val commands: List<CommandDto>,
+)
+
+/** Body of every non-2xx response. [code] is stable (for clients), [message] is French (for humans). */
+@Serializable
+data class ErrorDto(
+    val code: String,
+    val message: String,
+)
