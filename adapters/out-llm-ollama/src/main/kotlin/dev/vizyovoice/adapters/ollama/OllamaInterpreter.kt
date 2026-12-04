@@ -28,6 +28,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
 /** Where Ollama runs and which model to use; read on every call so settings changes apply at once. */
 data class OllamaConfig(
@@ -61,15 +62,18 @@ class OllamaInterpreter(
             Interpretation.Unavailable("invalid json")
         } catch (_: IllegalArgumentException) {
             Interpretation.Unavailable("invalid response")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
+            // e.g. a malformed URL typed in the settings: never let the hub crash, fall back to the rules.
+            Interpretation.Unavailable("error: ${e.javaClass.simpleName}")
         }
 
     override suspend fun isOnline(): Boolean =
-        try {
+        probe {
             withTimeout(PROBE_TIMEOUT_MILLIS) { client.get("${config().baseUrl.trimEnd('/')}/api/tags").status.isSuccess() }
-        } catch (_: TimeoutCancellationException) {
-            false
-        } catch (_: IOException) {
-            false
         }
 
     /**
@@ -77,7 +81,7 @@ class OllamaInterpreter(
      * it loaded for [KEEP_ALIVE]. Called when the hub starts and when the settings change.
      */
     suspend fun warmUp(): Boolean =
-        try {
+        probe {
             withTimeout(WARM_UP_TIMEOUT_MILLIS) {
                 val config = config()
                 client
@@ -95,9 +99,19 @@ class OllamaInterpreter(
                     }.status
                     .isSuccess()
             }
+        }
+
+    /** Runs a best-effort probe: any failure (timeout, network, malformed URL…) means "not available". */
+    private suspend inline fun probe(block: () -> Boolean): Boolean =
+        try {
+            block()
         } catch (_: TimeoutCancellationException) {
             false
-        } catch (_: IOException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught") _: Exception,
+        ) {
             false
         }
 

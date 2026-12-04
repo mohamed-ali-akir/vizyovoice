@@ -218,4 +218,27 @@ class OllamaInterpreterTest {
         OllamaInterpreter.systemPrompt(AvailableActions(emptySet(), emptySet())) shouldContain
             "Applications installées : aucune. Macros : aucune."
     }
+
+    @Test
+    fun `malformed url never throws`(): Unit =
+        runBlocking {
+            // "IP:port" without scheme, as a user may type it in the settings screen.
+            val broken =
+                OllamaInterpreter(
+                    MockEngine { error("must not be reached") },
+                    config = { OllamaConfig("192.168.1.43:11434", "qwen3.5:4b") },
+                )
+            broken.warmUp() shouldBe false
+            broken.isOnline() shouldBe false
+            broken.interpret("pause", available).shouldBeInstanceOf<Interpretation.Unavailable>()
+        }
+
+    @Test
+    fun `unexpected engine failure is reported as unavailable`(): Unit =
+        runBlocking {
+            val failing = interpreter { error("engine bug") }
+            failing.warmUp() shouldBe false
+            failing.isOnline() shouldBe false
+            failing.interpret("pause", available).shouldBeInstanceOf<Interpretation.Unavailable>()
+        }
 }
