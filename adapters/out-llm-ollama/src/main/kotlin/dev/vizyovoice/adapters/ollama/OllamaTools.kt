@@ -60,7 +60,14 @@ internal object OllamaTools {
                 ),
             )
             add(tool(SLEEP_TIMER, "Éteint l'écran du projecteur après un délai.", "minutes" to intParam("Délai en minutes (1 à 240).")))
-            add(tool(SHOW_MESSAGE, "Affiche un court message à l'écran.", "text" to stringParam("Message (200 caractères maximum).")))
+            add(
+                tool(
+                    SHOW_MESSAGE,
+                    "Affiche à l'écran le texte exact que l'utilisateur demande d'afficher (« affiche … », « écris … »). " +
+                        "Jamais pour répondre, discuter ou raconter quelque chose.",
+                    "text" to stringParam("Texte à afficher, recopié de la demande (200 caractères maximum)."),
+                ),
+            )
             if (available.macroNames.isNotEmpty()) {
                 add(tool(RUN_MACRO, "Lance une macro enregistrée.", "name" to enumParam("Nom de la macro.", available.macroNames.sorted())))
             }
