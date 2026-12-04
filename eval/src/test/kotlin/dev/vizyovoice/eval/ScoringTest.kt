@@ -2,6 +2,7 @@ package dev.vizyovoice.eval
 
 import dev.vizyovoice.domain.model.AvailableActions
 import dev.vizyovoice.domain.model.Command
+import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.port.outbound.Interpretation
 import dev.vizyovoice.domain.port.outbound.InterpreterPort
@@ -23,6 +24,15 @@ class ScoringTest {
         Scoring.isCorrect(listOf(pause, play), Interpretation.Understood(listOf(pause))) shouldBe false
         Scoring.isCorrect(listOf(pause), Interpretation.NotUnderstood()) shouldBe false
         Scoring.isCorrect(listOf(pause), Interpretation.Unavailable("timeout")) shouldBe false
+    }
+
+    @Test
+    fun `compares what would execute, without redundant app launches`() {
+        val launch = Command.LaunchApp(KnownApp.YOUTUBE)
+        val search = Command.Search(KnownApp.YOUTUBE, "chats")
+        Scoring.isCorrect(listOf(search), Interpretation.Understood(listOf(launch, search))) shouldBe true
+        Scoring.isCorrect(listOf(launch, search), Interpretation.Understood(listOf(search))) shouldBe true
+        Scoring.isCorrect(listOf(launch), Interpretation.Understood(listOf(search))) shouldBe false
     }
 
     @Test

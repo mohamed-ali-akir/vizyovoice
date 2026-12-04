@@ -4,6 +4,7 @@ import dev.vizyovoice.domain.error.DomainError
 import dev.vizyovoice.domain.error.Outcome
 import dev.vizyovoice.domain.model.AvailableActions
 import dev.vizyovoice.domain.model.Command
+import dev.vizyovoice.domain.model.CommandPlan
 import dev.vizyovoice.domain.model.Feedback
 import dev.vizyovoice.domain.model.Limits
 import dev.vizyovoice.domain.port.inbound.ExecuteCommand
@@ -38,8 +39,9 @@ class CommandPipeline(
         offline: Boolean,
         utterance: String?,
     ): Feedback {
+        val plan = CommandPlan.withoutRedundantLaunches(commands)
         val feedback =
-            when (val checked = validator.validateUtterance(commands, available, macrosFor(commands))) {
+            when (val checked = validator.validateUtterance(plan, available, macrosFor(plan))) {
                 is Outcome.Failure -> {
                     failure(checked.error, offline, utterance)
                 }

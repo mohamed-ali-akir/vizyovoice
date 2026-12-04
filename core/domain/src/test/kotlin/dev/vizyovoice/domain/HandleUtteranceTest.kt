@@ -63,6 +63,31 @@ class HandleUtteranceTest {
         }
 
     @Test
+    fun `an app launch made useless by a search or playback in that app is skipped`() =
+        runTest {
+            understood(
+                Command.LaunchApp(KnownApp.YOUTUBE),
+                Command.LaunchApp(KnownApp.NETFLIX),
+                Command.Search(KnownApp.YOUTUBE, "chats"),
+            )
+
+            val feedback = handle("ouvre youtube et netflix et cherche des chats")
+
+            log.calls shouldContainExactly listOf("launch:NETFLIX", "search:YOUTUBE:chats")
+            feedback.executed shouldContainExactly listOf(Command.LaunchApp(KnownApp.NETFLIX), Command.Search(KnownApp.YOUTUBE, "chats"))
+        }
+
+    @Test
+    fun `playing a video makes a YouTube launch useless`() =
+        runTest {
+            understood(Command.LaunchApp(KnownApp.YOUTUBE), Command.PlayVideo("MrBeast", latestFromChannel = true))
+
+            handle("lance la dernière vidéo de MrBeast")
+
+            log.calls.none { it == "launch:YOUTUBE" } shouldBe true
+        }
+
+    @Test
     fun `relative volume is clamped to 0-100`() =
         runTest {
             volume.current = 90

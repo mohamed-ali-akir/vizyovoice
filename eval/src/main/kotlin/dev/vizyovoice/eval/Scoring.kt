@@ -1,6 +1,7 @@
 package dev.vizyovoice.eval
 
 import dev.vizyovoice.domain.model.Command
+import dev.vizyovoice.domain.model.CommandPlan
 import dev.vizyovoice.domain.port.outbound.Interpretation
 import kotlin.math.ceil
 
@@ -29,7 +30,8 @@ object Scoring {
     private const val P95 = 0.95
 
     /**
-     * Exact match: same commands in the same order. For an off-topic case (nothing expected), refusing
+     * Exact match on what would execute: same commands in the same order, after the domain drops redundant app
+     * launches ([CommandPlan.withoutRedundantLaunches]). For an off-topic case (nothing expected), refusing
      * ([Interpretation.NotUnderstood]) and answering an empty list both count as correct. [Interpretation.Unavailable] never does.
      */
     fun isCorrect(
@@ -37,10 +39,12 @@ object Scoring {
         obtained: Interpretation,
     ): Boolean =
         when (obtained) {
-            is Interpretation.Understood -> obtained.commands == expected
+            is Interpretation.Understood -> plan(obtained.commands) == plan(expected)
             is Interpretation.NotUnderstood -> expected.isEmpty()
             is Interpretation.Unavailable -> false
         }
+
+    private fun plan(commands: List<Command>) = CommandPlan.withoutRedundantLaunches(commands)
 
     /** Share of correct cases, 0.0..1.0 (0.0 for no case). */
     fun accuracy(results: List<CaseResult>): Double {
