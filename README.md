@@ -1,0 +1,194 @@
+# VizyoVoice
+
+**Assistant vocal local qui pilote un vidéoprojecteur Android avec une IA hébergée chez soi.**
+
+Sur le téléphone, on appuie sur le micro et on dit : « mets le son un peu plus fort et lance YouTube ». La phrase part au projecteur par le Wi-Fi. Un petit LLM qui tourne sur le PC (Ollama) choisit des actions dans une liste fermée. Le projecteur les valide, les exécute et affiche « Volume 50 %, YouTube lancé ». Si l'IA est éteinte, un interpréteur à règles en français prend le relais : l'assistant fonctionne toujours.
+
+Conçu pour un Metronic Vizyo (AOSP Android 11, 1 Go de RAM, télécommande D-pad), sans service cloud ni API payante : budget 0 €.
+
+> L'IA ne fait que **choisir** parmi des actions codées. Le domaine reste seul juge de ce qui s'exécute : bornes, liste blanche des applis installées, 5 actions au plus. Aucun texte produit par l'IA n'est exécuté tel quel.
+
+## Points techniques
+
+- **Architecture hexagonale stricte** : domaine en Kotlin pur, entouré de cinq adaptateurs. Un test Konsist casse le build si le domaine importe Android, Ktor ou un adaptateur.
+- **Chaîne de responsabilité** pour l'interprétation : Ollama (tool calling, délai de 2,5 s), puis repli sur les règles.
+- **Erreurs métier en valeurs** (`sealed class` + `Outcome`) : aucune exception métier, et chaque échec est expliqué en français.
+- **Sécurité réseau** : appairage par PIN, jeton de 256 bits, filtre d'IP privées, 10 requêtes/s par client, jeton jamais journalisé (testé).
+- **Qualité outillée** : 326 tests (JUnit 5, Kotest, MockK, Turbine, `testApplication`, `MockEngine`), couverture du domaine ≥ 80 % imposée par Kover, detekt, ktlint, CI GitHub Actions.
+- **Choix mesurés** : un jeu de 50 phrases réelles compare les interpréteurs. Le modèle par défaut a été choisi sur ces chiffres (voir [Mesures](#mesures)).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Phone["VizyoRemote<br/>(téléphone)"] -- "REST + WebSocket<br/>Bearer" --> HTTP
+
+    subgraph Hub["VizyoHub (projecteur)"]
+        HTTP[in-http<br/>Ktor CIO]
+        Domain(("core:domain<br/>cas d'usage<br/>validation"))
+        Ollama[out-llm-ollama]
+        Rules[out-llm-rules]
+        Android[out-android]
+        Storage[out-storage]
+        HTTP --> Domain
+        Domain --> Ollama
+        Domain --> Rules
+        Domain --> Android
+        Domain --> Storage
+    end
+
+    Ollama -- "/api/chat + tools" --> PC[("Ollama<br/>sur le PC")]
+```
+
+| Composant | Rôle | Tourne sur |
+|---|---|---|
+| **VizyoHub** (`:app-projector`) | Serveur local sur le port 8765, domaine, exécution des actions, UI Compose TV | Projecteur, Android 11 |
+| **VizyoRemote** (`:app-remote`) | Micro (`SpeechRecognizer` fr-FR), boutons rapides, macros, appairage | Téléphone, Android 8+ |
+| **Cerveau IA** | Ollama + `qwen3.5:4b` en tool calling | PC du réseau local |
+
+Le détail (modules, ports, flux complet d'une phrase, sécurité) se trouve dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Les choix sont justifiés dans [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Ce qu'on peut dire
+
+| Exemple | Action |
+|---|---|
+| « monte le son », « mets le son à 40 », « coupe le son » | Volume |
+| « lance YouTube », « ouvre Netflix », « lance Kodi » | Lancement d'appli (si installée) |
+| « cherche recette de crêpes sur YouTube » | Recherche YouTube |
+| « pause », « reprends », « avance », « recule » | Touches média |
+| « éteins dans 30 minutes » | Minuteur de veille : pause, puis verrouillage de l'écran |
+| « mode film », « je vais dormir » | Macro (suite de commandes enregistrée) |
+| « baisse le son et mets pause » | Jusqu'à 5 actions enchaînées |
+
+## Prérequis
+
+| Outil | Version |
+|---|---|
+| JDK | 17 ou 21 (Temurin), `JAVA_HOME` défini |
+| Android SDK | `platform-tools`, plateforme 37, `ANDROID_HOME` défini |
+| Ollama | récent, modèle `qwen3.5:4b` (`ollama pull qwen3.5:4b`) |
+| scrcpy | facultatif, pour voir l'écran du projecteur sur le PC |
+
+Le Gradle wrapper est fourni : aucune installation de Gradle n'est nécessaire.
+
+## Construire
+
+```powershell
+./gradlew check assembleDebug
+```
+
+Cette commande lance detekt, ktlint, tous les tests et la vérification de couverture, puis produit les deux APK :
+
+- `app-projector/build/outputs/apk/debug/app-projector-debug.apk`
+- `app-remote/build/outputs/apk/debug/app-remote-debug.apk`
+
+## Configurer Ollama sur le PC
+
+Ollama doit écouter sur le réseau local, et pas seulement sur `localhost`.
+
+1. Définir la variable d'environnement **persistante** `OLLAMA_HOST=0.0.0.0`, puis redémarrer Ollama.
+2. Ouvrir le port TCP 11434 dans le pare-feu, **pour le réseau privé uniquement**. Sous Windows, le réseau Wi-Fi ou Ethernet doit être classé « Privé » pour que la règle s'applique.
+3. Vérifier : `curl http://localhost:11434/api/tags`.
+4. Noter l'IP locale du PC. Elle se saisit dans l'écran **Réglages** de VizyoHub (URL et modèle).
+
+## Installer sur le projecteur
+
+1. Sur le projecteur : Paramètres → À propos → 7 appuis sur « Numéro de build », puis activer « Débogage USB » dans les options développeur.
+2. Si le projecteur ne propose pas « Débogage sans fil », brancher une première fois en USB et lancer `adb tcpip 5555`.
+3. Depuis le PC :
+
+```powershell
+adb connect <IP-projecteur>:5555
+```
+
+```powershell
+adb install -r app-projector/build/outputs/apk/debug/app-projector-debug.apk
+```
+
+4. Autoriser l'overlay de retour (le projecteur n'a pas d'écran de réglage pour cette permission) :
+
+```powershell
+adb shell appops set dev.vizyovoice.hub SYSTEM_ALERT_WINDOW allow
+```
+
+5. Activer le service d'accessibilité du minuteur de veille (Paramètres → Accessibilité, ou par ADB) :
+
+```powershell
+adb shell settings put secure enabled_accessibility_services dev.vizyovoice.hub/dev.vizyovoice.adapters.android.SleepAccessibilityService
+```
+
+```powershell
+adb shell settings put secure accessibility_enabled 1
+```
+
+6. Lancer VizyoHub une fois. Il redémarre ensuite seul à chaque allumage (`BOOT_COMPLETED`).
+
+> **Sécurité : désactivez le débogage ADB une fois l'installation terminée.** Tant qu'il est actif, n'importe quel appareil du réseau peut tenter de se connecter au projecteur sur le port 5555.
+
+## Appairer le téléphone
+
+1. Installer `app-remote-debug.apk` sur le téléphone.
+2. Sur le projecteur : **Appairer un téléphone**. Un PIN à 6 chiffres s'affiche pendant 2 minutes.
+3. Sur le téléphone : choisir le projecteur trouvé par mDNS (ou saisir `IP:8765`), puis taper le PIN.
+
+Pour tester l'API sans téléphone, toutes les routes sont décrites avec des exemples `curl` dans [docs/CURL.md](docs/CURL.md).
+
+## API du projecteur (port 8765)
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| POST | `/v1/pair` | `{pin, deviceName}` → `{token}` |
+| POST | `/v1/utterances` | `{text}` → `Feedback` (IA puis règles) |
+| POST | `/v1/commands` | `{command}` → `Feedback` (sans IA) |
+| GET | `/v1/status` | version, volume, applis disponibles, IA en ligne |
+| GET / POST / DELETE | `/v1/macros` | gestion des macros |
+| WS | `/v1/events` | retours en temps réel |
+
+Toutes les routes sauf `/v1/pair` exigent `Authorization: Bearer <token>`.
+
+## Tests
+
+```powershell
+./gradlew check
+```
+
+```powershell
+./gradlew :core:domain:koverHtmlReport
+```
+
+```powershell
+./gradlew :eval:run
+```
+
+La dernière commande lit `eval/utterances.csv` (50 phrases et commandes attendues). Elle interroge les règles, puis chaque modèle Ollama joignable (`OLLAMA_URL`, `EVAL_MODELS`), et écrit [eval/REPORT.md](eval/REPORT.md).
+
+## Mesures
+
+Précision sur les 50 phrases du jeu d'évaluation, latence mesurée sur le PC de développement avec le modèle déjà chargé :
+
+| Interpréteur | Précision | Latence moyenne | p95 |
+|---|---:|---:|---:|
+| Règles seules (hors ligne) | 80 % | 0,1 ms | 0,1 ms |
+| `qwen2.5:3b` puis règles | 72 % | 231 ms | 390 ms |
+| `qwen3.5:4b` puis règles, raisonnement actif | 86 % | 1 813 ms | 2 506 ms |
+| **`qwen3.5:4b` puis règles, `think: false` (défaut)** | **90 %** | **643 ms** | **1 050 ms** |
+
+Les règles échouent sur les phrases libres (« on se regarde des vidéos de chats », « c'est trop fort »). Le LLM les comprend.
+
+| Mesure sur le projecteur | Valeur |
+|---|---|
+| RAM de VizyoHub (`dumpsys meminfo`, PSS total) | à mesurer dès que le projecteur est connecté (objectif < 80 Mo) |
+| Taille des APK debug | VizyoHub 53 Mo, VizyoRemote 30 Mo (non minifiés) |
+
+## Limites connues
+
+- **Extinction** : une appli non système ne peut pas éteindre le projecteur. Le minuteur met la vidéo en pause puis verrouille l'écran (`GLOBAL_ACTION_LOCK_SCREEN`). Il faut pour cela le service d'accessibilité.
+- **Recherche Netflix** : aucun deep link de recherche fiable. « Cherche X sur Netflix » lance Netflix et l'indique dans le message.
+- **Overlay** : la permission `SYSTEM_ALERT_WINDOW` s'accorde par ADB. Sans elle, le retour s'affiche dans un Toast.
+- **HTTP en clair sur le réseau local** : le jeton Bearer circule sans TLS. Le risque est limité à un réseau domestique de confiance (filtre d'IP privées).
+- **Jeton côté téléphone** : il est stocké dans le DataStore privé de l'appli, pas dans le Keystore, et il est exclu des sauvegardes.
+- **IA** : le PC doit être allumé, sinon les règles prennent le relais (« mode hors ligne » dans le retour).
+
+## Licence et auteur
+
+Projet personnel de portfolio (BTS SIO SLAM), par Mohamed Ali AKIR.
