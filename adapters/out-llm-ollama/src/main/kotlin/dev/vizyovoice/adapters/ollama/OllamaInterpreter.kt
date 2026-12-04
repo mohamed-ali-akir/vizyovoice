@@ -146,6 +146,8 @@ class OllamaInterpreter(
         buildJsonObject {
             put("model", model)
             put("stream", false)
+            // Reasoning models (qwen3.x) would otherwise "think" for seconds before calling a tool.
+            put("think", false)
             put("keep_alive", KEEP_ALIVE)
             putJsonObject("options") { put("temperature", 0) }
             put(

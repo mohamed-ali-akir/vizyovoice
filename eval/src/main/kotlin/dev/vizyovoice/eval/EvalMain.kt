@@ -1,23 +1,42 @@
 package dev.vizyovoice.eval
 
+import dev.vizyovoice.adapters.ollama.OllamaConfig
+import dev.vizyovoice.adapters.ollama.OllamaInterpreter
 import dev.vizyovoice.adapters.rules.RulesInterpreter
 import dev.vizyovoice.domain.model.AvailableActions
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.port.outbound.InterpreterPort
+import dev.vizyovoice.domain.service.FallbackInterpreter
 import kotlinx.coroutines.runBlocking
 import java.io.File
 
 /** Context shared by every case: all apps installed, the two macros used in the set. */
 val EVAL_CONTEXT = AvailableActions(installedApps = KnownApp.entries.toSet(), macroNames = setOf("mode film", "je vais dormir"))
 
-/** Interpreters compared by the report, in display order. */
-fun interpreters(): List<Pair<String, InterpreterPort>> =
-    listOf(
-        "Règles (hors ligne)" to RulesInterpreter(),
-        // J7: add the Ollama interpreter(s) here, one entry per model compared
-        // (e.g. "Ollama qwen2.5:3b" to OllamaInterpreter(...)), behind a reachability check so the report
-        // still builds when the PC is off.
-    )
+/**
+ * Interpreters compared by the report, in display order. Ollama entries are added only for models that answer
+ * (the report still builds when the PC is off). Set `OLLAMA_URL` and `EVAL_MODELS` (comma-separated) to override.
+ */
+suspend fun interpreters(): List<Pair<String, InterpreterPort>> {
+    val rules = RulesInterpreter()
+    val url = System.getenv("OLLAMA_URL") ?: "http://localhost:11434"
+    val models = (System.getenv("EVAL_MODELS") ?: "qwen2.5:3b,qwen3.5:4b").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    val ollama =
+        models.flatMap { model ->
+            val llm = OllamaInterpreter.create { OllamaConfig(url, model) }
+            // Load the model first: the 2.5 s budget applies to warm calls, as on the projector.
+            if (llm.warmUp()) {
+                listOf(
+                    "Ollama $model seul" to llm,
+                    "Ollama $model puis règles" to FallbackInterpreter(llm, rules),
+                )
+            } else {
+                println("Skipping $model: not reachable at $url")
+                emptyList()
+            }
+        }
+    return listOf("Règles (hors ligne)" to rules) + ollama
+}
 
 /** Usage: `./gradlew :eval:run [--args="<utterances.csv> <REPORT.md>"]`, paths relative to the repository root. */
 fun main(args: Array<String>): Unit =

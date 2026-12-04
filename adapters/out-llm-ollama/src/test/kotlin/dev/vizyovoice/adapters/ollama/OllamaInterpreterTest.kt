@@ -81,6 +81,7 @@ class OllamaInterpreterTest {
             val body = Json.parseToJsonElement(requests.single()).jsonObject
             body["model"]!!.jsonPrimitive.content shouldBe "qwen2.5:3b"
             body["stream"]!!.jsonPrimitive.content shouldBe "false"
+            body["think"]!!.jsonPrimitive.content shouldBe "false"
             val messages = body["messages"]!!.jsonArray
             messages[0].jsonObject["content"]!!.jsonPrimitive.content shouldContain "Tu pilotes un vidéoprojecteur"
             messages[0].jsonObject["content"]!!.jsonPrimitive.content shouldContain "YouTube, Netflix"
