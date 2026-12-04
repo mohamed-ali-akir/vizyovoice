@@ -180,7 +180,21 @@ class SecurityTest {
                 it.body<ErrorDto>().code shouldBe "forbidden_network"
             }
             client.pair("123456").status shouldBe HttpStatusCode.Forbidden
+            // Unknown routes too: a public client must not learn which paths exist.
+            client.get("/inconnu").status shouldBe HttpStatusCode.Forbidden
+            client.post("/v1/inconnu").status shouldBe HttpStatusCode.Forbidden
         }
+
+    @Test
+    fun `unknown routes count against the rate limit`() {
+        val limiter = RateLimitGuard(maxPerSecond = 2, nowMillis = { 0L })
+        secured(HttpSecurity(publicGuards = listOf(limiter))) {
+            val client = jsonClient()
+            repeat(2) { client.get("/inconnu").status shouldBe HttpStatusCode.NotFound }
+            client.get("/inconnu").status shouldBe HttpStatusCode.TooManyRequests
+            client.get(Api.STATUS).status shouldBe HttpStatusCode.TooManyRequests
+        }
+    }
 
     @Test
     fun `private ranges are recognized`() {

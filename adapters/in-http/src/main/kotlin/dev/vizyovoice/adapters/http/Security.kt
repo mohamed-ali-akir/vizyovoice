@@ -22,8 +22,8 @@ sealed interface GuardResult {
 }
 
 /**
- * @property publicGuards applied to every route, including pairing.
- * @property protectedGuards applied to every route except pairing (bearer token check).
+ * @property publicGuards applied to every request, pairing and unknown paths included, before routing.
+ * @property protectedGuards applied after the public ones to every business route (not pairing): bearer token check.
  */
 data class HttpSecurity(
     val publicGuards: List<RequestGuard> = emptyList(),

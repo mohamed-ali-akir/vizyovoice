@@ -14,6 +14,8 @@ import dev.vizyovoice.domain.port.inbound.PairDevice
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.install
 import io.ktor.server.plugins.BadRequestException
@@ -51,14 +53,17 @@ fun Application.vizyoModule(
         exception<SerializationException> { call, _ -> call.respond(HttpStatusCode.BadRequest, BAD_REQUEST) }
         exception<IllegalArgumentException> { call, _ -> call.respond(HttpStatusCode.BadRequest, BAD_REQUEST) }
     }
-    // Two sibling subtrees, each with its full ordered guard list: network and rate limit always run first,
-    // and run once per request (nested route plugins would run in an unspecified order).
+    // Public guards (network, rate limit) run on every call, unknown paths included, before routing:
+    // a public client gets 403, never a 404 that would reveal which routes exist.
+    install(
+        createApplicationPlugin("PublicGuards") {
+            onCall { call -> runGuards(call, security.publicGuards) }
+        },
+    )
     routing {
-        guarded("PublicGuards", security.publicGuards) {
-            deps.pairDevice?.let { pairingRoute(it) }
-            deps.extraPublicRoutes(this)
-        }
-        guarded("ProtectedGuards", security.publicGuards + security.protectedGuards) {
+        deps.pairDevice?.let { pairingRoute(it) }
+        deps.extraPublicRoutes(this)
+        guarded("ProtectedGuards", security.protectedGuards) {
             protectedRoutes(deps)
         }
     }
@@ -153,13 +158,23 @@ private fun guardPlugin(
     name: String,
     guards: List<RequestGuard>,
 ) = createRouteScopedPlugin(name) {
-    onCall { call ->
-        for (guard in guards) {
-            val result = guard.check(call)
-            if (result is GuardResult.Rejected) {
-                call.respond(result.status, result.error)
-                return@onCall
-            }
+    onCall { call -> runGuards(call, guards) }
+}
+
+/**
+ * Runs [guards] in order; the first rejection answers the call. Ktor skips the route handler of an answered call
+ * but still runs route-scoped plugin hooks, hence the early return.
+ */
+private suspend fun runGuards(
+    call: ApplicationCall,
+    guards: List<RequestGuard>,
+) {
+    if (call.response.isCommitted) return
+    for (guard in guards) {
+        val result = guard.check(call)
+        if (result is GuardResult.Rejected) {
+            call.respond(result.status, result.error)
+            return
         }
     }
 }
