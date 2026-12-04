@@ -32,7 +32,7 @@ import dev.vizyovoice.hub.R
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** Ollama URL and model, stored in DataStore; the interpreter reads them on every call. */
+/** Ollama URL and model, and the Mawaqit mosque, stored in DataStore; adapters read them on every call. */
 @Composable
 internal fun SettingsScreen(
     store: SettingsStore,
@@ -41,6 +41,7 @@ internal fun SettingsScreen(
 ) {
     var url by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
+    var mosque by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<Pair<Int, Color>?>(null) }
     val scope = rememberCoroutineScope()
     BackHandler(onBack = onBack)
@@ -48,6 +49,7 @@ internal fun SettingsScreen(
         val current = store.settings.first()
         url = current.ollamaUrl
         model = current.model
+        mosque = current.mawaqitSlug
     }
     val fieldColors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
 
@@ -72,6 +74,14 @@ internal fun SettingsScreen(
             colors = fieldColors,
             modifier = Modifier.width(560.dp),
         )
+        OutlinedTextField(
+            value = mosque,
+            onValueChange = { mosque = MosqueId.clean(it) },
+            label = { androidx.compose.material3.Text(stringResource(R.string.settings_mosque)) },
+            singleLine = true,
+            colors = fieldColors,
+            modifier = Modifier.width(560.dp),
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             // Saves a valid address, then runs [check] (warm-up or probe) and shows its result.
             fun saveThen(check: suspend () -> Boolean) {
@@ -82,7 +92,9 @@ internal fun SettingsScreen(
                 }
                 url = normalized
                 scope.launch {
-                    store.saveSettings(HubSettings(normalized, model.trim()))
+                    val current = store.settings.first()
+                    val slug = mosque.ifBlank { HubSettings.DEFAULT_MAWAQIT_SLUG }
+                    store.saveSettings(current.copy(ollamaUrl = normalized, model = model.trim(), mawaqitSlug = slug))
                     message = R.string.settings_saved to HubColors.Soft
                     message = if (check()) R.string.settings_online to HubColors.Ok else R.string.settings_offline to HubColors.Error
                 }

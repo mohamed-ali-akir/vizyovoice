@@ -10,6 +10,7 @@ import dev.vizyovoice.adapters.android.AndroidVolume
 import dev.vizyovoice.adapters.http.HttpDependencies
 import dev.vizyovoice.adapters.http.HttpSecurity
 import dev.vizyovoice.adapters.http.VizyoHttpServer
+import dev.vizyovoice.adapters.mawaqit.MawaqitPrayerTimes
 import dev.vizyovoice.adapters.ollama.OllamaConfig
 import dev.vizyovoice.adapters.ollama.OllamaInterpreter
 import dev.vizyovoice.adapters.rules.RulesInterpreter
@@ -29,6 +30,7 @@ import dev.vizyovoice.domain.port.outbound.DebugBridgePort
 import dev.vizyovoice.domain.port.outbound.InterpreterPort
 import dev.vizyovoice.domain.port.outbound.MediaPort
 import dev.vizyovoice.domain.port.outbound.OverlayPort
+import dev.vizyovoice.domain.port.outbound.PrayerTimesPort
 import dev.vizyovoice.domain.port.outbound.SecretGenerator
 import dev.vizyovoice.domain.port.outbound.StoragePort
 import dev.vizyovoice.domain.port.outbound.TimerPort
@@ -48,6 +50,7 @@ import dev.vizyovoice.domain.service.GetStatusService
 import dev.vizyovoice.domain.service.HandleUtteranceService
 import dev.vizyovoice.domain.service.ManageMacrosService
 import dev.vizyovoice.domain.service.PairDeviceService
+import dev.vizyovoice.domain.service.PrayerService
 import dev.vizyovoice.domain.service.SecureSecretGenerator
 import dev.vizyovoice.hub.service.MdnsAdvertiser
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -56,6 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.Module
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
@@ -89,7 +93,6 @@ fun hubModule(version: String) =
             AccessibilitySleepTimer(scope = get(), beforeLock = { media.send(MediaAction.PAUSE) })
         }
         single<VideoFinderPort> { YouTubeVideoFinder.create() }
-        single<DebugBridgePort> { AndroidDebugBridge(androidContext()) }
         single<Clock> { SystemClock }
         single<SecretGenerator> { SecureSecretGenerator() }
         single {
@@ -107,11 +110,7 @@ fun hubModule(version: String) =
         }
 
         // Domain
-        single {
-            val settings = get<SettingsStore>()
-            DebugBridgeGuard(get(), get(), get()) { settings.settings.first().debugAutoOffMinutes }
-        }
-        single<AssistantActions> { AssistantActions.of(get<DebugBridgeGuard>()) }
+        assistantServices()
         singleOf(::CommandValidator)
         singleOf(::CommandExecutor)
         singleOf(::FeedbackHub) { bind<ObserveFeedback>() }
@@ -128,3 +127,22 @@ fun hubModule(version: String) =
         single { VizyoHttpServer(get(), HttpSecurity.standard(get())) }
         single { MdnsAdvertiser(androidContext()) }
     }
+
+/** Wave 2 assistant: network ADB guard, prayer times. */
+private fun Module.assistantServices() {
+    single<DebugBridgePort> { AndroidDebugBridge(androidContext()) }
+    single {
+        val settings = get<SettingsStore>()
+        MawaqitPrayerTimes.create(
+            slug = { settings.settings.first().mawaqitSlug },
+            cacheFile = File(androidContext().filesDir, "mawaqit.json"),
+        )
+    }
+    single<PrayerTimesPort> { get<MawaqitPrayerTimes>() }
+    single {
+        val settings = get<SettingsStore>()
+        DebugBridgeGuard(get(), get(), get()) { settings.settings.first().debugAutoOffMinutes }
+    }
+    singleOf(::PrayerService)
+    single<AssistantActions> { AssistantActions.of(get<DebugBridgeGuard>(), get<PrayerService>()) }
+}

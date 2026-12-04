@@ -22,6 +22,7 @@ class HubModuleTest {
                     HttpClientEngine::class,
                     Function1::class,
                     Function2::class,
+                    java.io.File::class,
                     Long::class,
                     String::class,
                 ),

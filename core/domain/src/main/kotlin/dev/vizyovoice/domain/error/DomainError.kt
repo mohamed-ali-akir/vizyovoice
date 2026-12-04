@@ -85,6 +85,9 @@ sealed class DomainError(
     data object DirectCommandOnly :
         DomainError("Cette action se lance seulement depuis l'appli du téléphone, pas à la voix ni dans une macro.")
 
+    data object PrayerTimesUnavailable :
+        DomainError("Horaires de prière indisponibles : la page Mawaqit de la mosquée n'a pas encore pu être lue.")
+
     data object NoPairingInProgress : DomainError("Aucun appairage en cours : affichez un code sur le projecteur.")
 
     data object PinExpired : DomainError("Le code a expiré : affichez-en un nouveau sur le projecteur.")

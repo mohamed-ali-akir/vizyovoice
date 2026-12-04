@@ -26,6 +26,7 @@ include(
     ":adapters:out-android",
     ":adapters:out-storage",
     ":adapters:out-youtube",
+    ":adapters:out-mawaqit",
     ":app-projector",
     ":app-remote",
     ":eval",

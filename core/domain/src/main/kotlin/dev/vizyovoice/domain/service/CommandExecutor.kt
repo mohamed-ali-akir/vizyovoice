@@ -124,7 +124,7 @@ class CommandExecutor(
                 runMacro(command, available)
             }
 
-            is Command.DisableDebugging, is Command.OpenDebugging -> {
+            is Command.DisableDebugging, is Command.OpenDebugging, is Command.Tell -> {
                 delegate(command)
             }
         }
@@ -257,6 +257,7 @@ internal fun Command.describe(): String =
         is Command.SeekTo, is Command.SeekBy -> "déplacement dans la vidéo (aucune vidéo en lecture ?)"
         is Command.DisableDebugging -> "coupure du débogage ADB"
         is Command.OpenDebugging -> "ouverture du débogage ADB"
+        is Command.Tell -> "réponse"
     }
 
 private const val SECONDS_PER_MINUTE = 60

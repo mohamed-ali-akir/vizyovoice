@@ -27,6 +27,7 @@ class RulesInterpreter : InterpreterPort {
             PlayVideoRule,
             LaunchAppRule,
             SearchRule,
+            InfoRule,
             ShowMessageRule,
             ModeRule,
         )

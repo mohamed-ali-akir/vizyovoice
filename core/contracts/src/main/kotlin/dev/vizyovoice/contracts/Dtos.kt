@@ -9,6 +9,12 @@ enum class AppDto { YOUTUBE, NETFLIX, KODI, SMARTTUBE }
 @Serializable
 enum class MediaActionDto { PLAY, PAUSE, SEEK_FWD, SEEK_BACK }
 
+@Serializable
+enum class InfoTopicDto { NEXT_PRAYER, PRAYER_TIME, PRAYER_TIMES, HIJRI_DATE, IFTAR, SUHOOR, RAMADAN }
+
+@Serializable
+enum class PrayerDto { FAJR, SHURUQ, DHUHR, ASR, MAGHRIB, ISHA }
+
 /** Wire form of a command. Mapped explicitly to the domain by the HTTP adapter. */
 @Serializable
 sealed interface CommandDto {
@@ -93,6 +99,14 @@ sealed interface CommandDto {
     @SerialName("open_debugging")
     data class OpenDebugging(
         val minutes: Int,
+    ) : CommandDto
+
+    /** Answers a question from data (prayer times, Hijri date, Ramadan). */
+    @Serializable
+    @SerialName("tell")
+    data class Tell(
+        val topic: InfoTopicDto,
+        val prayer: PrayerDto? = null,
     ) : CommandDto
 
     /**

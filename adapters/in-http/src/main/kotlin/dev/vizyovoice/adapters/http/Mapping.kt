@@ -3,16 +3,20 @@ package dev.vizyovoice.adapters.http
 import dev.vizyovoice.contracts.AppDto
 import dev.vizyovoice.contracts.CommandDto
 import dev.vizyovoice.contracts.FeedbackDto
+import dev.vizyovoice.contracts.InfoTopicDto
 import dev.vizyovoice.contracts.MacroDto
 import dev.vizyovoice.contracts.MediaActionDto
+import dev.vizyovoice.contracts.PrayerDto
 import dev.vizyovoice.contracts.StatusDto
 import dev.vizyovoice.domain.error.DomainError
 import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.Feedback
 import dev.vizyovoice.domain.model.HubStatus
+import dev.vizyovoice.domain.model.InfoTopic
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.MediaAction
+import dev.vizyovoice.domain.model.Prayer
 import io.ktor.server.plugins.BadRequestException
 
 /** Explicit wire ↔ domain mapping: the domain never sees a DTO, the wire never sees a domain type. */
@@ -63,6 +67,7 @@ internal fun CommandDto.toDomain(): Command =
         is CommandDto.SeekBy -> Command.SeekBy(seconds)
         is CommandDto.DisableDebugging -> Command.DisableDebugging
         is CommandDto.OpenDebugging -> Command.OpenDebugging(minutes)
+        is CommandDto.Tell -> Command.Tell(InfoTopic.valueOf(topic.name), prayer?.let { Prayer.valueOf(it.name) })
         is CommandDto.Unsupported -> throw BadRequestException("unsupported command")
     }
 
@@ -81,6 +86,7 @@ internal fun Command.toDto(): CommandDto =
         is Command.SeekBy -> CommandDto.SeekBy(seconds)
         is Command.DisableDebugging -> CommandDto.DisableDebugging
         is Command.OpenDebugging -> CommandDto.OpenDebugging(minutes)
+        is Command.Tell -> CommandDto.Tell(InfoTopicDto.valueOf(topic.name), prayer?.let { PrayerDto.valueOf(it.name) })
     }
 
 /** Stable, client-facing code of a business error (class name in snake_case). */

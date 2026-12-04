@@ -98,6 +98,13 @@
     <string name="command_run_macro">Macro « %1$s »</string>
     <string name="command_disable_debugging">Couper le débogage ADB</string>
     <string name="command_open_debugging">Ouvrir le débogage ADB %1$d min</string>
+    <string name="tell_next_prayer">Prochaine prière</string>
+    <string name="tell_prayer_time">Heure d’une prière</string>
+    <string name="tell_prayer_times">Horaires de prière du jour</string>
+    <string name="tell_hijri_date">Date hégirienne</string>
+    <string name="tell_iftar">Heure de l’iftar</string>
+    <string name="tell_suhoor">Fin du suhour</string>
+    <string name="tell_ramadan">Ramadan</string>
     <string name="command_unsupported">Action inconnue de cette version (mettez l’appli à jour)</string>
 
     <!-- Macros -->

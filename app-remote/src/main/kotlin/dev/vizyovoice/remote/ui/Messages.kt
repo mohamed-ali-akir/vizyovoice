@@ -4,6 +4,7 @@ import android.speech.SpeechRecognizer
 import androidx.annotation.StringRes
 import dev.vizyovoice.contracts.AppDto
 import dev.vizyovoice.contracts.CommandDto
+import dev.vizyovoice.contracts.InfoTopicDto
 import dev.vizyovoice.contracts.MediaActionDto
 import dev.vizyovoice.remote.R
 import dev.vizyovoice.remote.data.ApiError
@@ -108,6 +109,7 @@ private fun CommandDto.assistantText(): UiText =
         is CommandDto.SeekBy -> seekText(seconds)
         is CommandDto.DisableDebugging -> UiText.Res(R.string.command_disable_debugging)
         is CommandDto.OpenDebugging -> UiText.Res(R.string.command_open_debugging, listOf(minutes))
+        is CommandDto.Tell -> UiText.Res(topic.labelRes())
         else -> UiText.Res(R.string.command_unsupported)
     }
 
@@ -120,6 +122,18 @@ fun AppDto.label(): UiText =
             AppDto.SMARTTUBE -> R.string.app_smarttube
         },
     )
+
+@StringRes
+fun InfoTopicDto.labelRes(): Int =
+    when (this) {
+        InfoTopicDto.NEXT_PRAYER -> R.string.tell_next_prayer
+        InfoTopicDto.PRAYER_TIME -> R.string.tell_prayer_time
+        InfoTopicDto.PRAYER_TIMES -> R.string.tell_prayer_times
+        InfoTopicDto.HIJRI_DATE -> R.string.tell_hijri_date
+        InfoTopicDto.IFTAR -> R.string.tell_iftar
+        InfoTopicDto.SUHOOR -> R.string.tell_suhoor
+        InfoTopicDto.RAMADAN -> R.string.tell_ramadan
+    }
 
 @StringRes
 fun MediaActionDto.labelRes(): Int =

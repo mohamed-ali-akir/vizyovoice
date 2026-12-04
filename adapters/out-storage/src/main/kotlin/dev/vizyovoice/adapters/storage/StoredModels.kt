@@ -1,10 +1,12 @@
 package dev.vizyovoice.adapters.storage
 
 import dev.vizyovoice.domain.model.Command
+import dev.vizyovoice.domain.model.InfoTopic
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.model.PairedDevice
+import dev.vizyovoice.domain.model.Prayer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -84,6 +86,13 @@ internal sealed interface StoredCommand {
     data object DisableDebugging : StoredCommand
 
     @Serializable
+    @SerialName("tell")
+    data class Tell(
+        val topic: String,
+        val prayer: String? = null,
+    ) : StoredCommand
+
+    @Serializable
     @SerialName("open_debugging")
     data class OpenDebugging(
         val minutes: Int,
@@ -118,6 +127,7 @@ internal fun Command.toStored(): StoredCommand =
         is Command.SeekBy -> StoredCommand.SeekBy(seconds)
         is Command.DisableDebugging -> StoredCommand.DisableDebugging
         is Command.OpenDebugging -> StoredCommand.OpenDebugging(minutes)
+        is Command.Tell -> StoredCommand.Tell(topic.name, prayer?.name)
     }
 
 /** Returns null for entries written by a future version with an unknown app or action. */
@@ -136,7 +146,14 @@ internal fun StoredCommand.toDomain(): Command? =
         is StoredCommand.SeekBy -> Command.SeekBy(seconds)
         is StoredCommand.DisableDebugging -> Command.DisableDebugging
         is StoredCommand.OpenDebugging -> Command.OpenDebugging(minutes)
+        is StoredCommand.Tell -> tell()
     }
+
+private fun StoredCommand.Tell.tell(): Command? {
+    val info = InfoTopic.entries.firstOrNull { it.name == topic } ?: return null
+    val named = prayer?.let { p -> Prayer.entries.firstOrNull { it.name == p } ?: return null }
+    return Command.Tell(info, named)
+}
 
 private fun String.knownApp(): KnownApp? = KnownApp.entries.firstOrNull { it.name == this }
 

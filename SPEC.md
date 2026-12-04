@@ -178,7 +178,9 @@ Ratio = (impact + qualité de vie + waouh) ÷ effort, avec l'effort noté très 
 - Commande de vérification : `./gradlew check assembleDebug`
 - Dépend de : J9
 - Effort conseillé : high (fuseau horaire, cache, changement d'heure)
-- [ ] Fait
+- Écart : le compte à rebours de l'iftar en plein écran passe au J14 (même planificateur que le rappel de prière) et au J15 (écran d'accueil).
+- [x] Fait : sur la vraie page Mawaqit, « Aujourd'hui : Fajr 6 h 51, Dohr 12 h 36, Asr 14 h 35, Maghrib 16 h 57, Icha 18 h 45 » (identique à la page du 4 décembre), date hégirienne « 24 Joumada al-akhira 1448 », Ramadan « dans 66 jours, vers le lundi 8 février 2027 ». Essai sur le projecteur en attente : ADB coupé par le test du J10.
+- Relecture corrigée : durées justes au changement d'heure, Joumoua le vendredi (prochaine prière, liste du jour, « demain »), veille et dernier soir du Ramadan, lendemain absent toléré, 29 février, pas de nouvel essai réseau avant 1 min (sans copie) ou 30 min (copie périmée), mots Ramadan, iftar, suhour et hégire comptés seulement dans une question, alias ambigus retirés (« dor », « thor », « sob ») ou soumis à une question (« Aïcha »).
 
 ### J12 — Chaînes et télécommande « Papa » (n°11, n°14)
 - Livrable : applis de chaînes gratuites reconnues à la voix (Arte, Pluto TV, Molotov, france.tv, Kodi Arte +7 quand c'est installable) ; mode « Papa » dans VizyoRemote : six gros boutons et un gros micro.

@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import dev.vizyovoice.adapters.http.VizyoHttpServer
+import dev.vizyovoice.adapters.mawaqit.MawaqitPrayerTimes
 import dev.vizyovoice.adapters.ollama.OllamaInterpreter
 import dev.vizyovoice.contracts.Api
 import dev.vizyovoice.domain.service.DebugBridgeGuard
@@ -35,6 +36,7 @@ class HubService : Service() {
     private val mdns: MdnsAdvertiser by inject()
     private val ollama: OllamaInterpreter by inject()
     private val debugGuard: DebugBridgeGuard by inject()
+    private val prayerTimes: MawaqitPrayerTimes by inject()
 
     private var startJob: Job? = null
     private var tickJob: Job? = null
@@ -56,6 +58,8 @@ class HubService : Service() {
             .onFailure { Log.w(TAG, "Network callback unavailable", it) }
         // Load the model now: its first load takes seconds, far above the 2.5 s interpretation budget.
         scope.launch { Log.i(TAG, "Ollama warm-up: ${ollama.warmUp()}") }
+        // Read the mosque timetable now (cached for days): the first prayer question must not wait for the network.
+        scope.launch { Log.i(TAG, "Mawaqit: ${prayerTimes.timetable()?.name ?: "unavailable"}") }
         tickJob = scope.launch { tickEveryMinute() }
     }
 

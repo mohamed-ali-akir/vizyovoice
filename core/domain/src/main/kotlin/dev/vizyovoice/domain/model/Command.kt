@@ -71,6 +71,12 @@ sealed interface Command {
     data class OpenDebugging(
         val minutes: Int,
     ) : Command
+
+    /** A spoken or displayed answer: prayer times, Hijri date, Ramadan. [prayer] is set for [InfoTopic.PRAYER_TIME]. */
+    data class Tell(
+        val topic: InfoTopic,
+        val prayer: Prayer? = null,
+    ) : Command
 }
 
 /** Apps the assistant knows about. Android package names live in the Android adapter, not here. */

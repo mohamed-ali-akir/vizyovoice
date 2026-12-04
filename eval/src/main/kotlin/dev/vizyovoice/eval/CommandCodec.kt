@@ -1,8 +1,10 @@
 package dev.vizyovoice.eval
 
 import dev.vizyovoice.domain.model.Command
+import dev.vizyovoice.domain.model.InfoTopic
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.MediaAction
+import dev.vizyovoice.domain.model.Prayer
 
 /**
  * Compact text form of commands used by `utterances.csv` and the report:
@@ -38,6 +40,7 @@ object CommandCodec {
             "seek_to" -> Command.SeekTo(argument.toInt())
             "seek_by" -> Command.SeekBy(argument.toInt())
             "open_debugging" -> Command.OpenDebugging(argument.toInt())
+            "tell" -> parseTell(argument)
             else -> throw IllegalArgumentException("Unknown command kind '$kind' in '$text'")
         }
     }
@@ -57,10 +60,17 @@ object CommandCodec {
             is Command.SeekBy -> "seek_by:${if (command.seconds > 0) "+" else ""}${command.seconds}"
             is Command.DisableDebugging -> "disable_debugging"
             is Command.OpenDebugging -> "open_debugging:${command.minutes}"
+            is Command.Tell -> "tell:${command.topic.name}${command.prayer?.let { ":${it.name}" }.orEmpty()}"
         }
 
     /** Commands written without any argument ("disable_debugging"). */
     private val NO_ARGUMENT: Map<String, Command> = mapOf("disable_debugging" to Command.DisableDebugging)
+
+    private fun parseTell(argument: String): Command.Tell =
+        Command.Tell(
+            InfoTopic.valueOf(argument.substringBefore(':')),
+            argument.substringAfter(':', missingDelimiterValue = "").takeIf { it.isNotEmpty() }?.let(Prayer::valueOf),
+        )
 
     private fun parseSearch(argument: String): Command.Search {
         val query = argument.substringAfter(':', missingDelimiterValue = "")

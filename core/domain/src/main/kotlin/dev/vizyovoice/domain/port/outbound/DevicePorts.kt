@@ -2,6 +2,9 @@ package dev.vizyovoice.domain.port.outbound
 
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.MediaAction
+import dev.vizyovoice.domain.model.PrayerDay
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Device-side ports. Implementations return false (or [SearchResult.Failed]) instead of throwing
@@ -65,6 +68,18 @@ interface DebugBridgePort {
 
     /** Same permission as [close]. */
     suspend fun open(): Boolean
+}
+
+/** Timetable of the family's mosque (Mawaqit). */
+interface PrayerTimesPort {
+    /** Times of [date], or null when the timetable could not be read yet (no network and no cache). */
+    suspend fun day(date: LocalDate): PrayerDay?
+
+    /** Time zone of the timetable. */
+    suspend fun zone(): ZoneId
+
+    /** Days added to the computed Hijri date to follow the mosque's moon sighting (Mawaqit setting). */
+    suspend fun hijriAdjustment(): Int
 }
 
 interface OverlayPort {

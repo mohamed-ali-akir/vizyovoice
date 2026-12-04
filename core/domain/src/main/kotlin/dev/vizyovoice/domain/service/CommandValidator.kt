@@ -4,6 +4,7 @@ import dev.vizyovoice.domain.error.DomainError
 import dev.vizyovoice.domain.error.Outcome
 import dev.vizyovoice.domain.model.AvailableActions
 import dev.vizyovoice.domain.model.Command
+import dev.vizyovoice.domain.model.InfoTopic
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.Limits
 import dev.vizyovoice.domain.model.Macro
@@ -125,6 +126,10 @@ class CommandValidator {
 
             is Command.SeekTo -> {
                 DomainError.SeekOutOfRange(command.seconds).takeUnless { command.seconds in 0..Limits.MAX_SEEK_SECONDS }
+            }
+
+            is Command.Tell -> {
+                DomainError.NotUnderstood.takeIf { (command.topic == InfoTopic.PRAYER_TIME) != (command.prayer != null) }
             }
 
             is Command.OpenDebugging -> {
