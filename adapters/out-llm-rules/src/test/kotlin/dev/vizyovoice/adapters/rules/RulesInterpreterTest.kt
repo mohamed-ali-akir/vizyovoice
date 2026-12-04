@@ -1,0 +1,221 @@
+package dev.vizyovoice.adapters.rules
+
+import dev.vizyovoice.domain.model.AvailableActions
+import dev.vizyovoice.domain.model.Command
+import dev.vizyovoice.domain.model.Command.AdjustVolume
+import dev.vizyovoice.domain.model.Command.LaunchApp
+import dev.vizyovoice.domain.model.Command.Media
+import dev.vizyovoice.domain.model.Command.RunMacro
+import dev.vizyovoice.domain.model.Command.Search
+import dev.vizyovoice.domain.model.Command.SetVolume
+import dev.vizyovoice.domain.model.Command.ShowMessage
+import dev.vizyovoice.domain.model.Command.SleepTimer
+import dev.vizyovoice.domain.model.KnownApp
+import dev.vizyovoice.domain.model.MediaAction
+import dev.vizyovoice.domain.port.outbound.Interpretation
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.Arguments.arguments
+import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
+
+class RulesInterpreterTest {
+    private val interpreter = RulesInterpreter()
+    private val available =
+        AvailableActions(installedApps = KnownApp.entries.toSet(), macroNames = setOf("mode film", "Je vais dormir", "Ciné"))
+
+    private fun interpret(
+        text: String,
+        actions: AvailableActions = available,
+    ): Interpretation = runBlocking { interpreter.interpret(text, actions) }
+
+    private fun commandsOf(text: String): List<Command> = interpret(text).shouldBeInstanceOf<Interpretation.Understood>().commands
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("singleCommands")
+    fun `understands each supported phrasing`(
+        text: String,
+        expected: Command,
+    ) {
+        commandsOf(text) shouldBe listOf(expected)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = ["Éteins dans 30 minutes", "ÉTEINS DANS 30 MINUTES", "eteins dans 30 minutes", "Éteins-toi dans 30 minutes !"])
+    fun `ignores case and accents`(text: String) {
+        commandsOf(text) shouldBe listOf(SleepTimer(30))
+    }
+
+    @Test
+    fun `understands an upper-case app launch`() {
+        commandsOf("LANCE YOUTUBE") shouldBe listOf(LaunchApp(KnownApp.YOUTUBE))
+    }
+
+    @Test
+    fun `chains two commands joined by et`() {
+        commandsOf("Mets le son un peu plus fort et lance YouTube") shouldBe listOf(AdjustVolume(10), LaunchApp(KnownApp.YOUTUBE))
+    }
+
+    @Test
+    fun `chains commands joined by puis and commas in spoken order`() {
+        commandsOf("coupe le son, mets pause puis éteins dans 1 heure") shouldBe
+            listOf(SetVolume(0), Media(MediaAction.PAUSE), SleepTimer(60))
+    }
+
+    @Test
+    fun `ignores politeness clauses`() {
+        commandsOf("ok, pause s'il te plaît, merci") shouldBe listOf(Media(MediaAction.PAUSE))
+        commandsOf("tu peux mettre le son à 30 stp") shouldBe listOf(SetVolume(30))
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = ["lance YouTube et fais-moi un café", "quelle heure est-il", "", "   ", "merci", "s'il te plaît"])
+    fun `refuses the whole utterance when a clause is not understood`(text: String) {
+        interpret(text) shouldBe Interpretation.NotUnderstood()
+    }
+
+    @Test
+    fun `refuses more than five clauses`() {
+        interpret("pause et lecture et pause et lecture et pause et lecture") shouldBe Interpretation.NotUnderstood()
+        commandsOf("pause et lecture et pause et lecture et pause").size shouldBe 5
+    }
+
+    @Test
+    fun `does not validate bounds`() {
+        commandsOf("mets le son à 140") shouldBe listOf(SetVolume(140))
+        commandsOf("éteins dans 10 heures") shouldBe listOf(SleepTimer(600))
+    }
+
+    @Test
+    fun `does not mark its answers as offline`() {
+        interpret("pause") shouldBe Interpretation.Understood(listOf(Media(MediaAction.PAUSE)), offline = false)
+    }
+
+    @Test
+    fun `returns saved macros with their stored name`() {
+        commandsOf("je vais dormir") shouldBe listOf(RunMacro("Je vais dormir"))
+        commandsOf("JE VAIS DORMIR") shouldBe listOf(RunMacro("Je vais dormir"))
+        commandsOf("lance ciné") shouldBe listOf(RunMacro("Ciné"))
+        commandsOf("cine") shouldBe listOf(RunMacro("Ciné"))
+        commandsOf("active le mode film") shouldBe listOf(RunMacro("mode film"))
+    }
+
+    @Test
+    fun `turns an unknown mode into a macro request for the domain to refuse`() {
+        commandsOf("mode Soirée Jeux") shouldBe listOf(RunMacro("mode soiree jeux"))
+        commandsOf("passe en mode cinéma") shouldBe listOf(RunMacro("mode cinema"))
+    }
+
+    @Test
+    fun `macros saved by the user win over built-in phrasings`() {
+        val withPauseMacro = available.copy(macroNames = setOf("pause"))
+        interpret("Pause", withPauseMacro) shouldBe Interpretation.Understood(listOf(RunMacro("pause")))
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("numbersInWords")
+    fun `reads numbers written in words`(
+        text: String,
+        expected: Command,
+    ) {
+        commandsOf(text) shouldBe listOf(expected)
+    }
+
+    @Test
+    fun `keeps the original wording of search queries and messages`() {
+        commandsOf("Cherche « Les Misérables » sur Netflix") shouldBe listOf(Search(KnownApp.NETFLIX, "Les Misérables"))
+        commandsOf("recherche l'exorciste") shouldBe listOf(Search(KnownApp.YOUTUBE, "l'exorciste"))
+        commandsOf("Affiche Bonne nuit à l'écran") shouldBe listOf(ShowMessage("Bonne nuit"))
+    }
+
+    @Test
+    fun `does not read numbers inside search queries`() {
+        commandsOf("cherche les quatre saisons") shouldBe listOf(Search(KnownApp.YOUTUBE, "les quatre saisons"))
+    }
+
+    companion object {
+        @JvmStatic
+        fun singleCommands(): List<Arguments> =
+            listOf(
+                arguments("monte le son", AdjustVolume(10)),
+                arguments("augmente le volume", AdjustVolume(10)),
+                arguments("baisse le son", AdjustVolume(-10)),
+                arguments("diminue le volume", AdjustVolume(-10)),
+                arguments("plus fort", AdjustVolume(10)),
+                arguments("moins fort", AdjustVolume(-10)),
+                arguments("un peu plus fort", AdjustVolume(10)),
+                arguments("un peu moins fort", AdjustVolume(-10)),
+                arguments("beaucoup plus fort", AdjustVolume(20)),
+                arguments("beaucoup moins fort", AdjustVolume(-20)),
+                arguments("baisse beaucoup le son", AdjustVolume(-20)),
+                arguments("monte le son de 15", AdjustVolume(15)),
+                arguments("mets le son à 40", SetVolume(40)),
+                arguments("volume 40", SetVolume(40)),
+                arguments("son à 40 %", SetVolume(40)),
+                arguments("son à 40%", SetVolume(40)),
+                arguments("monte le volume à 70", SetVolume(70)),
+                arguments("coupe le son", SetVolume(0)),
+                arguments("silence", SetVolume(0)),
+                arguments("mute", SetVolume(0)),
+                arguments("lance YouTube", LaunchApp(KnownApp.YOUTUBE)),
+                arguments("ouvre Netflix", LaunchApp(KnownApp.NETFLIX)),
+                arguments("démarre Kodi", LaunchApp(KnownApp.KODI)),
+                arguments("mets SmartTube", LaunchApp(KnownApp.SMARTTUBE)),
+                arguments("lance smart tube", LaunchApp(KnownApp.SMARTTUBE)),
+                arguments("ouvre l'appli you tube", LaunchApp(KnownApp.YOUTUBE)),
+                arguments("cherche lofi hip hop sur YouTube", Search(KnownApp.YOUTUBE, "lofi hip hop")),
+                arguments("recherche recette de crêpes", Search(KnownApp.YOUTUBE, "recette de crêpes")),
+                arguments("cherche Stranger Things sur Netflix", Search(KnownApp.NETFLIX, "Stranger Things")),
+                arguments("cherche sur Netflix la casa de papel", Search(KnownApp.NETFLIX, "la casa de papel")),
+                arguments("pause", Media(MediaAction.PAUSE)),
+                arguments("mets en pause", Media(MediaAction.PAUSE)),
+                arguments("reprends", Media(MediaAction.PLAY)),
+                arguments("reprends la lecture", Media(MediaAction.PLAY)),
+                arguments("lecture", Media(MediaAction.PLAY)),
+                arguments("play", Media(MediaAction.PLAY)),
+                arguments("continue", Media(MediaAction.PLAY)),
+                arguments("avance", Media(MediaAction.SEEK_FWD)),
+                arguments("avance de 30 secondes", Media(MediaAction.SEEK_FWD)),
+                arguments("recule", Media(MediaAction.SEEK_BACK)),
+                arguments("reviens en arrière", Media(MediaAction.SEEK_BACK)),
+                arguments("reviens un peu en arrière", Media(MediaAction.SEEK_BACK)),
+                arguments("éteins dans 30 minutes", SleepTimer(30)),
+                arguments("mets en veille dans 1 heure", SleepTimer(60)),
+                arguments("minuteur 45 min", SleepTimer(45)),
+                arguments("minuteur 45min", SleepTimer(45)),
+                arguments("éteins dans 1h30", SleepTimer(90)),
+                arguments("éteins dans une heure et demie", SleepTimer(90)),
+                arguments("éteins dans une demi-heure", SleepTimer(30)),
+                arguments("dans 20 minutes éteins-toi", SleepTimer(20)),
+                arguments("mets un minuteur de 2 heures", SleepTimer(120)),
+                arguments("mode film", RunMacro("mode film")),
+                arguments("affiche bonne nuit", ShowMessage("bonne nuit")),
+            )
+
+        @JvmStatic
+        fun numbersInWords(): List<Arguments> =
+            listOf(
+                arguments("mets le son à dix", SetVolume(10)),
+                arguments("volume vingt", SetVolume(20)),
+                arguments("mets le son à trente", SetVolume(30)),
+                arguments("son à quarante", SetVolume(40)),
+                arguments("mets le volume à cinquante", SetVolume(50)),
+                arguments("mets le son à soixante", SetVolume(60)),
+                arguments("mets le son à soixante-dix", SetVolume(70)),
+                arguments("mets le son à quatre-vingt", SetVolume(80)),
+                arguments("mets le son à quatre-vingts", SetVolume(80)),
+                arguments("mets le son à quatre-vingt-dix", SetVolume(90)),
+                arguments("mets le son à cent", SetVolume(100)),
+                arguments("mets le son à vingt et un", SetVolume(21)),
+                arguments("mets le son à soixante et onze", SetVolume(71)),
+                arguments("mets le son à trente-cinq", SetVolume(35)),
+                arguments("éteins dans quarante-cinq minutes", SleepTimer(45)),
+                arguments("éteins dans deux heures", SleepTimer(120)),
+                arguments("monte le son de vingt", AdjustVolume(20)),
+            )
+    }
+}
