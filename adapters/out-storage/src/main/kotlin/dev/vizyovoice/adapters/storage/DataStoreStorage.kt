@@ -1,0 +1,92 @@
+package dev.vizyovoice.adapters.storage
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.vizyovoice.domain.model.Macro
+import dev.vizyovoice.domain.model.PairedDevice
+import dev.vizyovoice.domain.port.outbound.StoragePort
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import java.io.File
+
+/** DataStore-backed storage: macros, paired devices and hub settings, each as one JSON value. */
+class DataStoreStorage internal constructor(
+    private val store: DataStore<Preferences>,
+) : StoragePort,
+    SettingsStore {
+    override suspend fun macros(): List<Macro> = read(MACROS, macroList).mapNotNull { it.toDomain() }
+
+    override suspend fun saveMacro(macro: Macro) {
+        update(MACROS, macroList) { list -> list.filterNot { it.name == macro.name } + macro.toStored() }
+    }
+
+    override suspend fun deleteMacro(name: String): Boolean {
+        var removed = false
+        update(MACROS, macroList) { list ->
+            list.filterNot { it.name == name }.also { removed = it.size != list.size }
+        }
+        return removed
+    }
+
+    override suspend fun pairedDevices(): List<PairedDevice> = read(DEVICES, deviceList).map { it.toDomain() }
+
+    override suspend fun savePairedDevice(device: PairedDevice) {
+        update(DEVICES, deviceList) { it + device.toStored() }
+    }
+
+    override val settings: Flow<HubSettings> =
+        store.data.map { prefs -> prefs[SETTINGS]?.let { decode(HubSettings.serializer(), it) } ?: HubSettings() }
+
+    override suspend fun saveSettings(settings: HubSettings) {
+        store.edit { it[SETTINGS] = json.encodeToString(HubSettings.serializer(), settings) }
+    }
+
+    private suspend fun <T> read(
+        key: Preferences.Key<String>,
+        serializer: KSerializer<List<T>>,
+    ): List<T> = store.data.first()[key]?.let { decode(serializer, it) } ?: emptyList()
+
+    private suspend fun <T> update(
+        key: Preferences.Key<String>,
+        serializer: KSerializer<List<T>>,
+        transform: (List<T>) -> List<T>,
+    ) {
+        store.edit { prefs ->
+            val current = prefs[key]?.let { decode(serializer, it) } ?: emptyList()
+            prefs[key] = json.encodeToString(serializer, transform(current))
+        }
+    }
+
+    /** A corrupted value must not brick the hub: it reads as absent. */
+    private fun <T> decode(
+        serializer: KSerializer<T>,
+        raw: String,
+    ): T? = runCatching { json.decodeFromString(serializer, raw) }.getOrNull()
+
+    companion object {
+        private val MACROS = stringPreferencesKey("macros")
+        private val DEVICES = stringPreferencesKey("paired_devices")
+        private val SETTINGS = stringPreferencesKey("settings")
+        private val macroList = ListSerializer(StoredMacro.serializer())
+        private val deviceList = ListSerializer(StoredDevice.serializer())
+        private val json =
+            Json {
+                ignoreUnknownKeys = true
+                classDiscriminator = "type"
+            }
+
+        /** One instance per file per process (DataStore rule). [file] must end with `.preferences_pb`. */
+        fun create(
+            file: File,
+            scope: CoroutineScope,
+        ): DataStoreStorage = DataStoreStorage(PreferenceDataStoreFactory.create(scope = scope) { file })
+    }
+}

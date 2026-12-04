@@ -1,0 +1,95 @@
+package dev.vizyovoice.adapters.storage
+
+import dev.vizyovoice.domain.model.Command
+import dev.vizyovoice.domain.model.KnownApp
+import dev.vizyovoice.domain.model.Macro
+import dev.vizyovoice.domain.model.MediaAction
+import dev.vizyovoice.domain.model.PairedDevice
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+
+class DataStoreStorageTest {
+    @TempDir
+    lateinit var dir: File
+
+    private val scopes = mutableListOf<CoroutineScope>()
+
+    private fun open(name: String = "hub.preferences_pb"): DataStoreStorage {
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob()).also { scopes += it }
+        return DataStoreStorage.create(File(dir, name), scope)
+    }
+
+    @AfterEach
+    fun close() = scopes.forEach { it.cancel() }
+
+    private val film =
+        Macro(
+            "mode film",
+            listOf(
+                Command.SetVolume(30),
+                Command.AdjustVolume(-5),
+                Command.LaunchApp(KnownApp.NETFLIX),
+                Command.Search(KnownApp.YOUTUBE, "bande annonce"),
+                Command.Media(MediaAction.PLAY),
+                Command.SleepTimer(90),
+                Command.ShowMessage("Bon film"),
+            ),
+        )
+
+    @Test
+    fun `macros round-trip, replace by name and delete`() =
+        runBlocking {
+            val storage = open()
+            storage.macros().shouldBeEmpty()
+            storage.saveMacro(film)
+            storage.saveMacro(Macro("zen", listOf(Command.RunMacro("mode film"))))
+            storage.saveMacro(film.copy(commands = listOf(Command.SetVolume(10))))
+            storage.macros().map { it.name } shouldContainExactly listOf("zen", "mode film")
+            storage.macros().last().commands shouldContainExactly listOf(Command.SetVolume(10))
+            storage.deleteMacro("zen") shouldBe true
+            storage.deleteMacro("zen") shouldBe false
+        }
+
+    @Test
+    fun `every command type survives a restart`() {
+        runBlocking { open("a.preferences_pb").saveMacro(film) }
+        close()
+        scopes.clear()
+        runBlocking { open("a.preferences_pb").macros() shouldContainExactly listOf(film) }
+    }
+
+    @Test
+    fun `paired devices are appended`() =
+        runBlocking {
+            val storage = open()
+            storage.savePairedDevice(PairedDevice("Pixel", "h1", 1))
+            storage.savePairedDevice(PairedDevice("Tablette", "h2", 2))
+            storage.pairedDevices().map { it.tokenHash } shouldContainExactly listOf("h1", "h2")
+        }
+
+    @Test
+    fun `settings have defaults and can be changed`() =
+        runBlocking {
+            val storage = open()
+            storage.settings.first() shouldBe HubSettings()
+            storage.saveSettings(HubSettings("http://10.0.0.2:11434", "qwen3.5:4b"))
+            storage.settings.first().model shouldBe "qwen3.5:4b"
+        }
+
+    @Test
+    fun `unknown apps written by a future version drop the macro instead of crashing`() {
+        StoredMacro("x", listOf(StoredCommand.LaunchApp("PLEX"))).toDomain() shouldBe null
+        StoredCommand.Media("REWIND").toDomain() shouldBe null
+    }
+}
