@@ -27,3 +27,4 @@ Thumbs.db
 # Secrets / local
 .env*
 secrets/
+.claude/worktrees/
