@@ -1,0 +1,36 @@
+package dev.vizyovoice.adapters.http
+
+import dev.vizyovoice.contracts.ErrorDto
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
+
+/**
+ * Extension point for request security. Guards run in order before a route handler (and before a
+ * WebSocket upgrade); the first rejection answers the call.
+ */
+fun interface RequestGuard {
+    suspend fun check(call: ApplicationCall): GuardResult
+}
+
+sealed interface GuardResult {
+    data object Allowed : GuardResult
+
+    data class Rejected(
+        val status: HttpStatusCode,
+        val error: ErrorDto,
+    ) : GuardResult
+}
+
+/**
+ * @property publicGuards applied to every route, including pairing.
+ * @property protectedGuards applied to every route except pairing (bearer token check).
+ */
+data class HttpSecurity(
+    val publicGuards: List<RequestGuard> = emptyList(),
+    val protectedGuards: List<RequestGuard> = emptyList(),
+) {
+    companion object {
+        /** Sprint 1: no security yet. */
+        val NONE = HttpSecurity()
+    }
+}

@@ -1,0 +1,139 @@
+package dev.vizyovoice.adapters.http
+
+import dev.vizyovoice.contracts.Api
+import dev.vizyovoice.contracts.CommandRequest
+import dev.vizyovoice.contracts.ErrorDto
+import dev.vizyovoice.contracts.FeedbackDto
+import dev.vizyovoice.contracts.MacroDto
+import dev.vizyovoice.contracts.UtteranceRequest
+import dev.vizyovoice.domain.error.Outcome
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.createRouteScopedPlugin
+import io.ktor.server.application.install
+import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.plugins.ContentTransformationException
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.RouteSelector
+import io.ktor.server.routing.RouteSelectorEvaluation
+import io.ktor.server.routing.RoutingResolveContext
+import io.ktor.server.routing.delete
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.pingPeriod
+import io.ktor.server.websocket.webSocket
+import io.ktor.websocket.Frame
+import kotlinx.serialization.SerializationException
+import kotlin.time.Duration.Companion.seconds
+
+private val BAD_REQUEST = ErrorDto("bad_request", "Requête invalide.")
+
+fun Application.vizyoModule(
+    deps: HttpDependencies,
+    security: HttpSecurity = HttpSecurity.NONE,
+) {
+    install(ContentNegotiation) { json(Api.json) }
+    install(WebSockets) { pingPeriod = PING_SECONDS.seconds }
+    install(StatusPages) {
+        exception<BadRequestException> { call, _ -> call.respond(HttpStatusCode.BadRequest, BAD_REQUEST) }
+        exception<ContentTransformationException> { call, _ -> call.respond(HttpStatusCode.BadRequest, BAD_REQUEST) }
+        exception<SerializationException> { call, _ -> call.respond(HttpStatusCode.BadRequest, BAD_REQUEST) }
+        exception<IllegalArgumentException> { call, _ -> call.respond(HttpStatusCode.BadRequest, BAD_REQUEST) }
+    }
+    routing {
+        guarded("PublicGuards", security.publicGuards) {
+            deps.extraPublicRoutes(this)
+            guarded("ProtectedGuards", security.protectedGuards) {
+                protectedRoutes(deps)
+            }
+        }
+    }
+}
+
+private fun Route.protectedRoutes(deps: HttpDependencies) {
+    post(Api.UTTERANCES) {
+        val request = call.receive<UtteranceRequest>()
+        call.respond(deps.handleUtterance(request.text).toDto())
+    }
+    post(Api.COMMANDS) {
+        val request = call.receive<CommandRequest>()
+        val feedback: FeedbackDto = deps.executeCommand(request.command.toDomain()).toDto()
+        call.respond(if (feedback.success) HttpStatusCode.OK else HttpStatusCode.UnprocessableEntity, feedback)
+    }
+    get(Api.STATUS) {
+        call.respond(deps.getStatus().toDto())
+    }
+    get(Api.MACROS) {
+        call.respond(deps.manageMacros.list().map { it.toDto() })
+    }
+    post(Api.MACROS) {
+        val macro = call.receive<MacroDto>().toDomain()
+        when (val saved = deps.manageMacros.save(macro)) {
+            is Outcome.Success -> {
+                call.respond(HttpStatusCode.Created, saved.value.toDto())
+            }
+
+            is Outcome.Failure -> {
+                call.respond(HttpStatusCode.UnprocessableEntity, ErrorDto(saved.error.code(), saved.error.message))
+            }
+        }
+    }
+    delete("${Api.MACROS}/{name}") {
+        val name = call.parameters["name"].orEmpty()
+        when (val deleted = deps.manageMacros.delete(name)) {
+            is Outcome.Success -> call.respond(HttpStatusCode.NoContent)
+            is Outcome.Failure -> call.respond(HttpStatusCode.NotFound, ErrorDto(deleted.error.code(), deleted.error.message))
+        }
+    }
+    webSocket(Api.EVENTS) {
+        deps.observeFeedback.feedback.collect { feedback ->
+            send(Frame.Text(Api.json.encodeToString(FeedbackDto.serializer(), feedback.toDto())))
+        }
+    }
+}
+
+/** Adds a transparent child route (no path segment) whose routes all pass through [guards] first. */
+private fun Route.guarded(
+    name: String,
+    guards: List<RequestGuard>,
+    build: Route.() -> Unit,
+): Route =
+    createChild(GuardSelector(name)).apply {
+        install(guardPlugin(name, guards))
+        build()
+    }
+
+private class GuardSelector(
+    private val name: String,
+) : RouteSelector() {
+    override suspend fun evaluate(
+        context: RoutingResolveContext,
+        segmentIndex: Int,
+    ): RouteSelectorEvaluation = RouteSelectorEvaluation.Transparent
+
+    override fun toString(): String = "(guard $name)"
+}
+
+private fun guardPlugin(
+    name: String,
+    guards: List<RequestGuard>,
+) = createRouteScopedPlugin(name) {
+    onCall { call ->
+        for (guard in guards) {
+            val result = guard.check(call)
+            if (result is GuardResult.Rejected) {
+                call.respond(result.status, result.error)
+                return@onCall
+            }
+        }
+    }
+}
+
+private const val PING_SECONDS = 15

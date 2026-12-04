@@ -1,0 +1,91 @@
+package dev.vizyovoice.adapters.http
+
+import dev.vizyovoice.contracts.AppDto
+import dev.vizyovoice.contracts.CommandDto
+import dev.vizyovoice.contracts.FeedbackDto
+import dev.vizyovoice.contracts.MacroDto
+import dev.vizyovoice.contracts.MediaActionDto
+import dev.vizyovoice.contracts.StatusDto
+import dev.vizyovoice.domain.error.DomainError
+import dev.vizyovoice.domain.model.Command
+import dev.vizyovoice.domain.model.Feedback
+import dev.vizyovoice.domain.model.HubStatus
+import dev.vizyovoice.domain.model.KnownApp
+import dev.vizyovoice.domain.model.Macro
+import dev.vizyovoice.domain.model.MediaAction
+
+/** Explicit wire ↔ domain mapping: the domain never sees a DTO, the wire never sees a domain type. */
+internal fun AppDto.toDomain(): KnownApp =
+    when (this) {
+        AppDto.YOUTUBE -> KnownApp.YOUTUBE
+        AppDto.NETFLIX -> KnownApp.NETFLIX
+        AppDto.KODI -> KnownApp.KODI
+        AppDto.SMARTTUBE -> KnownApp.SMARTTUBE
+    }
+
+internal fun KnownApp.toDto(): AppDto =
+    when (this) {
+        KnownApp.YOUTUBE -> AppDto.YOUTUBE
+        KnownApp.NETFLIX -> AppDto.NETFLIX
+        KnownApp.KODI -> AppDto.KODI
+        KnownApp.SMARTTUBE -> AppDto.SMARTTUBE
+    }
+
+internal fun MediaActionDto.toDomain(): MediaAction =
+    when (this) {
+        MediaActionDto.PLAY -> MediaAction.PLAY
+        MediaActionDto.PAUSE -> MediaAction.PAUSE
+        MediaActionDto.SEEK_FWD -> MediaAction.SEEK_FWD
+        MediaActionDto.SEEK_BACK -> MediaAction.SEEK_BACK
+    }
+
+internal fun MediaAction.toDto(): MediaActionDto =
+    when (this) {
+        MediaAction.PLAY -> MediaActionDto.PLAY
+        MediaAction.PAUSE -> MediaActionDto.PAUSE
+        MediaAction.SEEK_FWD -> MediaActionDto.SEEK_FWD
+        MediaAction.SEEK_BACK -> MediaActionDto.SEEK_BACK
+    }
+
+internal fun CommandDto.toDomain(): Command =
+    when (this) {
+        is CommandDto.SetVolume -> Command.SetVolume(level)
+        is CommandDto.AdjustVolume -> Command.AdjustVolume(delta)
+        is CommandDto.LaunchApp -> Command.LaunchApp(app.toDomain())
+        is CommandDto.Search -> Command.Search(app.toDomain(), query)
+        is CommandDto.Media -> Command.Media(action.toDomain())
+        is CommandDto.SleepTimer -> Command.SleepTimer(minutes)
+        is CommandDto.ShowMessage -> Command.ShowMessage(text)
+        is CommandDto.RunMacro -> Command.RunMacro(name)
+    }
+
+internal fun Command.toDto(): CommandDto =
+    when (this) {
+        is Command.SetVolume -> CommandDto.SetVolume(level)
+        is Command.AdjustVolume -> CommandDto.AdjustVolume(delta)
+        is Command.LaunchApp -> CommandDto.LaunchApp(app.toDto())
+        is Command.Search -> CommandDto.Search(app.toDto(), query)
+        is Command.Media -> CommandDto.Media(action.toDto())
+        is Command.SleepTimer -> CommandDto.SleepTimer(minutes)
+        is Command.ShowMessage -> CommandDto.ShowMessage(text)
+        is Command.RunMacro -> CommandDto.RunMacro(name)
+    }
+
+/** Stable, client-facing code of a business error (class name in snake_case). */
+internal fun DomainError.code(): String = (this::class.simpleName ?: "error").replace(Regex("([a-z])([A-Z])"), "$1_$2").lowercase()
+
+internal fun Feedback.toDto(): FeedbackDto =
+    FeedbackDto(
+        success = success,
+        message = message,
+        executed = executed.map { it.toDto() },
+        offline = offline,
+        errorCode = error?.code(),
+        utterance = utterance,
+    )
+
+internal fun HubStatus.toDto(): StatusDto = StatusDto(version, volume, installedApps.map { it.toDto() }.sortedBy { it.ordinal }, aiOnline)
+
+internal fun Macro.toDto(): MacroDto = MacroDto(name, commands.map { it.toDto() })
+
+internal fun MacroDto.toDomain(): Macro = Macro(name, commands.map { it.toDomain() })
