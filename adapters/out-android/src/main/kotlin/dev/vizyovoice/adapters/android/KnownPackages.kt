@@ -35,6 +35,25 @@ object VolumeScale {
         max: Int,
     ): Int = Math.round(percent.coerceIn(0, PERCENT) * max.toFloat() / PERCENT).coerceIn(0, max)
 
+    /**
+     * Stream index for a requested [percent] when the stream is at [currentIndex]. Rounding alone would turn a
+     * small change ("+5 %" on a 15-step stream) into no change at all: any request that differs from the current
+     * level moves at least one step toward it.
+     */
+    fun targetIndex(
+        percent: Int,
+        currentIndex: Int,
+        max: Int,
+    ): Int {
+        val target = toIndex(percent, max)
+        val current = toPercent(currentIndex, max)
+        return when {
+            target != currentIndex || percent.coerceIn(0, PERCENT) == current -> target
+            percent > current -> (currentIndex + 1).coerceAtMost(max)
+            else -> (currentIndex - 1).coerceAtLeast(0)
+        }
+    }
+
     private const val PERCENT = 100
 }
 

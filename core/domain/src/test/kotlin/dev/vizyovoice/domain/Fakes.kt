@@ -27,6 +27,8 @@ class FakeVolume(
     var current: Int = 50,
     private val log: DeviceLog = DeviceLog(),
     var ok: Boolean = true,
+    /** When set, the device only has this many volume steps and rounds every level, like a real stream. */
+    var steps: Int? = null,
 ) : VolumePort {
     override suspend fun level(): Int {
         val read = current
@@ -36,7 +38,7 @@ class FakeVolume(
 
     override suspend fun setLevel(level: Int): Boolean {
         log.calls += "volume:$level"
-        if (ok) current = level
+        if (ok) current = steps?.let { Math.round(Math.round(level * it / 100f) * 100f / it) } ?: level
         return ok
     }
 }

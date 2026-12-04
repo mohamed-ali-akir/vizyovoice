@@ -1,11 +1,13 @@
 package dev.vizyovoice.adapters.android
 
+import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.net.Uri
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.KeyEvent
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.MediaAction
@@ -30,8 +32,9 @@ class AndroidVolume(
     override suspend fun setLevel(level: Int): Boolean =
         withContext(Dispatchers.Main) {
             val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val index = VolumeScale.targetIndex(level, audio.getStreamVolume(AudioManager.STREAM_MUSIC), max)
             // FLAG_SHOW_UI: the projector shows its own volume bar, as with the remote.
-            runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, VolumeScale.toIndex(level, max), AudioManager.FLAG_SHOW_UI) }
+            runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, index, AudioManager.FLAG_SHOW_UI) }
                 .isSuccess
         }
 }
@@ -76,7 +79,7 @@ class AndroidAppLauncher(
         packages.getLeanbackLaunchIntentForPackage(pkg) ?: packages.getLaunchIntentForPackage(pkg)
 
     private fun start(intent: Intent?): Boolean {
-        if (intent == null) return false
+        if (intent == null || !mayStartActivities()) return false
         return try {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
             true
@@ -86,6 +89,18 @@ class AndroidAppLauncher(
             false
         }
     }
+
+    /**
+     * Since Android 10 an activity start from the background is dropped silently (no exception). The hub runs
+     * from a foreground service, which is not enough: it needs the overlay permission or a bound accessibility
+     * service, unless its own screen is on top.
+     */
+    private fun mayStartActivities(): Boolean =
+        Settings.canDrawOverlays(context) || SleepAccessibilityService.isConnected || isInForeground()
+
+    private fun isInForeground(): Boolean =
+        ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance ==
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
 }
 
 /** Media keys sent to the active media session (works with YouTube, Netflix, Kodi). */

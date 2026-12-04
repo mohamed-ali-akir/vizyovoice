@@ -108,8 +108,10 @@ class CommandExecutor(
         }
 
     private suspend fun setVolume(level: Int): Step {
-        val phrase = if (level == 0) "Son coupé" else "Volume $level %"
-        return done(safely(false) { volume.setLevel(level) }, phrase, "volume")
+        if (!safely(false) { volume.setLevel(level) }) return Step.Failed(DomainError.ExecutionFailed("volume"))
+        // The device rounds to its own steps (15 steps = 6.7 % each): announce what it really applied.
+        val applied = safely(level) { volume.level() }
+        return Step.Done(if (applied == 0) "Son coupé" else "Volume $applied %")
     }
 
     private suspend fun search(command: Command.Search): Step {

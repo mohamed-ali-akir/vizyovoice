@@ -5,6 +5,7 @@ import dev.vizyovoice.domain.error.Outcome
 import dev.vizyovoice.domain.model.Limits
 import dev.vizyovoice.domain.model.PairedDevice
 import dev.vizyovoice.domain.model.PairingChallenge
+import dev.vizyovoice.domain.model.PairingState
 import dev.vizyovoice.domain.port.inbound.PairDevice
 import dev.vizyovoice.domain.port.outbound.Clock
 import dev.vizyovoice.domain.port.outbound.SecretGenerator
@@ -30,33 +31,41 @@ class PairDeviceService(
     private val secrets: SecretGenerator,
 ) : PairDevice {
     private val mutex = Mutex()
-    private val current = MutableStateFlow<PairingChallenge?>(null)
+    private val current = MutableStateFlow<PairingState>(PairingState.Idle)
     private var failedAttempts = 0
     private var knownHashes: Set<String>? = null
 
-    override val challenge: StateFlow<PairingChallenge?> = current.asStateFlow()
+    override val state: StateFlow<PairingState> = current.asStateFlow()
 
     override suspend fun startPairing(): PairingChallenge =
         mutex.withLock {
             failedAttempts = 0
             PairingChallenge(secrets.pin(Limits.PIN_LENGTH), clock.nowMillis() + Limits.PIN_VALIDITY_MILLIS)
-                .also { current.value = it }
+                .also { current.value = PairingState.Showing(it) }
         }
+
+    // Lock-free on purpose (UI disposal cannot suspend). pair() never writes Showing, so a cancelled PIN can
+    // never come back; an attempt already past its PIN check when this runs may still complete.
+    override fun cancelPairing() {
+        current.value = PairingState.Idle
+    }
 
     override suspend fun pair(
         pin: String,
         deviceName: String,
     ): Outcome<String> =
         mutex.withLock {
-            val active = current.value ?: return@withLock Outcome.Failure(DomainError.NoPairingInProgress)
+            val active =
+                (current.value as? PairingState.Showing)?.challenge
+                    ?: return@withLock Outcome.Failure(DomainError.NoPairingInProgress)
             if (clock.nowMillis() > active.expiresAtMillis) {
-                current.value = null
+                current.value = PairingState.Idle
                 return@withLock Outcome.Failure(DomainError.PinExpired)
             }
             if (!constantTimeEquals(pin.trim(), active.pin)) {
                 failedAttempts++
                 if (failedAttempts >= Limits.MAX_PIN_ATTEMPTS) {
-                    current.value = null
+                    current.value = PairingState.Locked
                     return@withLock Outcome.Failure(DomainError.PairingLocked)
                 }
                 return@withLock Outcome.Failure(DomainError.InvalidPin)
@@ -66,8 +75,9 @@ class PairDeviceService(
             if (!safely(false) { storage.savePairedDevice(device).let { true } }) {
                 return@withLock Outcome.Failure(DomainError.StorageUnavailable)
             }
-            knownHashes = hashes() + device.tokenHash
-            current.value = null
+            // Extend the cache only if it was loaded: calling hashes() here would cache an empty set on a read error.
+            knownHashes = knownHashes?.plus(device.tokenHash)
+            current.value = PairingState.Paired
             Outcome.Success(token)
         }
 

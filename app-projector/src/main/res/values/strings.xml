@@ -19,6 +19,7 @@
     <string name="pair_hint">Saisissez ce code dans l\'appli VizyoRemote.</string>
     <string name="pair_remaining">Valable encore %1$d s</string>
     <string name="pair_expired">Code expiré.</string>
+    <string name="pair_locked">Trop d\'essais, code annulé.</string>
     <string name="pair_new">Nouveau code</string>
     <string name="back">Retour</string>
     <string name="settings_title">Réglages de l\'IA locale</string>

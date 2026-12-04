@@ -73,6 +73,16 @@ class HandleUtteranceTest {
         }
 
     @Test
+    fun `the feedback announces the level the device actually applied`() =
+        runTest {
+            volume.steps = 15
+            understood(Command.SetVolume(62))
+            handle("volume 62").message shouldBe "Volume 60 %"
+            understood(Command.AdjustVolume(5))
+            handle("plus fort").message shouldBe "Volume 67 %"
+        }
+
+    @Test
     fun `offline interpretation is flagged in the feedback`() =
         runTest {
             understood(Command.Media(MediaAction.PAUSE), offline = true)
@@ -271,6 +281,19 @@ class HandleUtteranceTest {
             understood(Command.AdjustVolume(10), Command.AdjustVolume(10))
             val a = async { handle("plus fort") }
             val b = async { handle("plus fort") }
+            a.await()
+            b.await()
+            volume.current shouldBe 90
+            log.calls shouldContainExactly listOf("volume:60", "volume:70", "volume:80", "volume:90")
+        }
+
+    @Test
+    fun `concurrent macros do not interleave either`() =
+        runTest {
+            storage.saveMacro(Macro("plus fort", listOf(Command.AdjustVolume(10), Command.AdjustVolume(10))))
+            understood(Command.RunMacro("plus fort"))
+            val a = async { handle("plus fort") }
+            val b = async { execute(Command.RunMacro("plus fort")) }
             a.await()
             b.await()
             volume.current shouldBe 90

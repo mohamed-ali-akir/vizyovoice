@@ -22,8 +22,8 @@ sealed interface GuardResult {
 }
 
 /**
- * @property publicGuards applied to every route, including pairing.
- * @property protectedGuards applied to every route except pairing (bearer token check).
+ * @property publicGuards applied to every request, pairing and unknown paths included, before routing.
+ * @property protectedGuards applied after the public ones to every business route (not pairing): bearer token check.
  */
 data class HttpSecurity(
     val publicGuards: List<RequestGuard> = emptyList(),
@@ -33,10 +33,10 @@ data class HttpSecurity(
         /** No security (tests, local experiments). */
         val NONE = HttpSecurity()
 
-        /** Production: LAN only, 10 req/s per client, bearer token on everything but pairing. */
+        /** Production: LAN only, 10 req/s per client, bodies up to 16 KB, bearer token on everything but pairing. */
         fun standard(pairing: dev.vizyovoice.domain.port.inbound.PairDevice) =
             HttpSecurity(
-                publicGuards = listOf(PrivateNetworkGuard(), RateLimitGuard()),
+                publicGuards = listOf(PrivateNetworkGuard(), RateLimitGuard(), BodySizeGuard()),
                 protectedGuards = listOf(BearerGuard(pairing)),
             )
     }

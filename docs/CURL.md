@@ -64,7 +64,9 @@ curl.exe -s -i -X DELETE "http://$HUB/v1/macros/mode%20film" -H "Authorization: 
 | 401 | Jeton absent ou inconnu (sprint 2) |
 | 403 | Adresse IP hors réseau privé (sprint 2) |
 | 404 | Macro inconnue, route inconnue |
+| 413 | Corps de plus de 16 Ko ou sans `Content-Length` (`payload_too_large`) |
 | 422 | Commande directe ou macro refusée par le domaine (`errorCode` = règle violée) |
 | 429 | Plus de 10 requêtes/s pour ce client (sprint 2) |
+| 500 | Erreur inattendue du projecteur (`internal_error`, détail seulement dans le journal) |
 
 `/v1/utterances` répond toujours 200 : la phrase a été reçue, le résultat (compris ou non) est dans `success` et `message`.

@@ -1,15 +1,18 @@
 package dev.vizyovoice.adapters.storage
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.PairedDevice
 import dev.vizyovoice.domain.port.outbound.StoragePort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.KSerializer
@@ -43,7 +46,10 @@ class DataStoreStorage internal constructor(
     }
 
     override val settings: Flow<HubSettings> =
-        store.data.map { prefs -> prefs[SETTINGS]?.let { decode(HubSettings.serializer(), it) } ?: HubSettings() }
+        store.data
+            .map { prefs -> prefs[SETTINGS]?.let { decode(HubSettings.serializer(), it) } ?: HubSettings() }
+            // The settings screen and the AI wiring must keep working on an unreadable disk: defaults then.
+            .catch { emit(HubSettings()) }
 
     override suspend fun saveSettings(settings: HubSettings) {
         store.edit { it[SETTINGS] = json.encodeToString(HubSettings.serializer(), settings) }
@@ -60,7 +66,10 @@ class DataStoreStorage internal constructor(
         transform: (List<T>) -> List<T>,
     ) {
         store.edit { prefs ->
-            val current = prefs[key]?.let { decode(serializer, it) } ?: emptyList()
+            val raw = prefs[key]
+            // Rewriting a list we cannot decode would erase every macro or paired phone in it: refuse instead.
+            // The use case turns the exception into StorageUnavailable.
+            val current = if (raw == null) emptyList() else checkNotNull(decode(serializer, raw)) { "unreadable stored list: $key" }
             prefs[key] = json.encodeToString(serializer, transform(current))
         }
     }
@@ -87,6 +96,13 @@ class DataStoreStorage internal constructor(
         fun create(
             file: File,
             scope: CoroutineScope,
-        ): DataStoreStorage = DataStoreStorage(PreferenceDataStoreFactory.create(scope = scope) { file })
+        ): DataStoreStorage =
+            DataStoreStorage(
+                PreferenceDataStoreFactory.create(
+                    // A corrupted file (power cut while writing) starts over empty rather than failing every read.
+                    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+                    scope = scope,
+                ) { file },
+            )
     }
 }

@@ -1,10 +1,14 @@
 package dev.vizyovoice.adapters.storage
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.model.PairedDevice
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -85,6 +89,39 @@ class DataStoreStorageTest {
             storage.settings.first() shouldBe HubSettings()
             storage.saveSettings(HubSettings("http://10.0.0.2:11434", "qwen3.5:4b"))
             storage.settings.first().model shouldBe "qwen3.5:4b"
+        }
+
+    @Test
+    fun `a corrupted file is replaced by an empty one instead of bricking the hub`(): Unit =
+        runBlocking {
+            File(dir, "bad.preferences_pb").writeBytes(byteArrayOf(0x7f, 0x01, 0x02, 0x03, 0x04))
+            val storage = open("bad.preferences_pb")
+            storage.macros().shouldBeEmpty()
+            storage.settings.first() shouldBe HubSettings()
+            storage.saveMacro(film)
+            storage.macros() shouldContainExactly listOf(film)
+        }
+
+    @Test
+    fun `unreadable settings fall back to the defaults`(): Unit =
+        runBlocking {
+            // A directory in place of the file: every read fails with an I/O error.
+            File(dir, "dir.preferences_pb").mkdirs()
+            open("dir.preferences_pb").settings.first() shouldBe HubSettings()
+        }
+
+    @Test
+    fun `a list that cannot be decoded is never overwritten`(): Unit =
+        runBlocking {
+            val scope = CoroutineScope(Dispatchers.IO + SupervisorJob()).also { scopes += it }
+            val store = PreferenceDataStoreFactory.create(scope = scope) { File(dir, "raw.preferences_pb") }
+            val key = stringPreferencesKey("macros")
+            val raw = """[{"name":"zen","commands":[{"type":"set_volume","level":10}]},{"name":"futur","commands":[{"type":"teleport"}]}]"""
+            store.edit { it[key] = raw }
+            val storage = DataStoreStorage(store)
+            shouldThrow<IllegalStateException> { storage.saveMacro(film) }
+            shouldThrow<IllegalStateException> { storage.deleteMacro("zen") }
+            store.data.first()[key] shouldBe raw
         }
 
     @Test

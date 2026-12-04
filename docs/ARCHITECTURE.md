@@ -108,10 +108,11 @@ Points clés :
 
 ## Sécurité (in-http)
 
-Ordre des gardes sur chaque requête : réseau privé → limite de débit → jeton Bearer (sauf `/v1/pair`).
+Ordre des gardes : réseau privé → limite de débit → taille du corps sur toutes les requêtes, routes inconnues comprises (plugin applicatif, avant le routage), puis jeton Bearer sur les routes métier (pas `/v1/pair`).
 
 - **Réseau** : seules les adresses de boucle locale et les plages privées IPv4 et IPv6 sont acceptées. L'adresse vient de la socket, jamais d'un en-tête `X-Forwarded-For`.
-- **Débit** : fenêtre glissante de 10 requêtes par seconde et par adresse ; au-delà, réponse 429 avec `Retry-After`.
+- **Débit** : fenêtre glissante de 10 requêtes par seconde et par adresse (préfixe /64 en IPv6) ; au-delà, réponse 429 avec `Retry-After`. Les clients inactifs sont oubliés en premier, puis le moins récemment vu.
+- **Taille** : corps limité à 16 Ko (`Content-Length` obligatoire sur POST, PUT et PATCH), sinon 413 ; trames WebSocket limitées à 64 Ko.
 - **Appairage** : le PIN est généré seulement depuis l'écran du projecteur. Il compte 6 chiffres, vaut 2 minutes, sert une seule fois et est détruit après 5 erreurs (ADR-007). Le téléphone reçoit un jeton aléatoire de 256 bits. Le projecteur n'en garde que le SHA-256 et compare en temps constant.
 - **Journaux** : le jeton n'apparaît dans aucun log ni aucune réponse. Un test le vérifie sur stdout, stderr et les corps HTTP.
 

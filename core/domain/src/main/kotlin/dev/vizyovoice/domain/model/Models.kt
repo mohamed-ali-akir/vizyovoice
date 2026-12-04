@@ -46,6 +46,22 @@ data class PairingChallenge(
     val expiresAtMillis: Long,
 )
 
+/** What the projector pairing screen shows. */
+sealed interface PairingState {
+    /** No PIN: never started, cancelled, or expired on a late attempt. */
+    data object Idle : PairingState
+
+    data class Showing(
+        val challenge: PairingChallenge,
+    ) : PairingState
+
+    /** A phone entered the right PIN; the PIN is consumed. */
+    data object Paired : PairingState
+
+    /** Too many wrong PINs: the PIN was burned. */
+    data object Locked : PairingState
+}
+
 /** Snapshot returned by the status endpoint. */
 data class HubStatus(
     val version: String,

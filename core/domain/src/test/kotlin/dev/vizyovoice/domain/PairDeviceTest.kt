@@ -4,9 +4,9 @@ import dev.vizyovoice.domain.error.DomainError
 import dev.vizyovoice.domain.error.Outcome
 import dev.vizyovoice.domain.error.errorOrNull
 import dev.vizyovoice.domain.error.getOrNull
+import dev.vizyovoice.domain.model.PairingState
 import dev.vizyovoice.domain.service.PairDeviceService
 import dev.vizyovoice.domain.service.SecureSecretGenerator
-import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -26,7 +26,7 @@ class PairDeviceTest {
             val challenge = pairing.startPairing()
             challenge.pin shouldBe "482913"
             challenge.expiresAtMillis shouldBe clock.now + 120_000
-            pairing.challenge.value shouldBe challenge
+            pairing.state.value shouldBe PairingState.Showing(challenge)
 
             val token = pairing.pair("482913", "Pixel de Mohamed").getOrNull()
 
@@ -34,7 +34,7 @@ class PairDeviceTest {
             storage.devices.single().name shouldBe "Pixel de Mohamed"
             storage.devices.single().tokenHash shouldNotBe token
             storage.devices.single().tokenHash shouldMatch Regex("[0-9a-f]{64}")
-            pairing.challenge.value.shouldBeNull()
+            pairing.state.value shouldBe PairingState.Paired
             pairing.isAuthorized(token!!) shouldBe true
             pairing.isAuthorized("0".repeat(64)) shouldBe false
             pairing.isAuthorized("  ") shouldBe false
@@ -64,7 +64,7 @@ class PairDeviceTest {
             pairing.startPairing()
             clock.now += 120_001
             pairing.pair("482913", "x").errorOrNull() shouldBe DomainError.PinExpired
-            pairing.challenge.value.shouldBeNull()
+            pairing.state.value shouldBe PairingState.Idle
         }
 
     @Test
@@ -73,7 +73,29 @@ class PairDeviceTest {
             pairing.startPairing()
             repeat(4) { pairing.pair("000000", "x").errorOrNull() shouldBe DomainError.InvalidPin }
             pairing.pair("000000", "x").errorOrNull() shouldBe DomainError.PairingLocked
+            pairing.state.value shouldBe PairingState.Locked
             pairing.pair("482913", "x").errorOrNull() shouldBe DomainError.NoPairingInProgress
+        }
+
+    @Test
+    fun `leaving the pairing screen cancels the PIN`() =
+        runTest {
+            pairing.state.value shouldBe PairingState.Idle
+            pairing.startPairing()
+            pairing.cancelPairing()
+            pairing.state.value shouldBe PairingState.Idle
+            pairing.pair("482913", "x").errorOrNull() shouldBe DomainError.NoPairingInProgress
+            storage.devices.size shouldBe 0
+        }
+
+    @Test
+    fun `a new PIN after a burned one can be used`() =
+        runTest {
+            pairing.startPairing()
+            repeat(5) { pairing.pair("000000", "x") }
+            pairing.startPairing()
+            (pairing.state.value is PairingState.Showing) shouldBe true
+            (pairing.pair("482913", "x") is Outcome.Success) shouldBe true
         }
 
     @Test
@@ -117,6 +139,22 @@ class PairDeviceTest {
             val afterRestart = PairDeviceService(storage, clock, secrets)
             afterRestart.isAuthorized(token) shouldBe false
             afterRestart.isAuthorized(token) shouldBe true
+        }
+
+    @Test
+    fun `a read error while pairing a new phone does not lock out the phones already paired`() =
+        runTest {
+            pairing.startPairing()
+            val first = pairing.pair("482913", "x").getOrNull()!!
+            val afterRestart = PairDeviceService(storage, clock, secrets)
+            storage.failReads = 1
+            secrets.token = "e".repeat(64)
+            afterRestart.startPairing()
+            val second = afterRestart.pair("482913", "y").getOrNull()!!
+            afterRestart.isAuthorized(first) // may hit the pending read error: transient refusal is fine
+            storage.failReads shouldBe 0
+            afterRestart.isAuthorized(first) shouldBe true
+            afterRestart.isAuthorized(second) shouldBe true
         }
 
     @Test
