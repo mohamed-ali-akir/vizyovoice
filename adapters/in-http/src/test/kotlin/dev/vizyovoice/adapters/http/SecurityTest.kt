@@ -175,6 +175,43 @@ class SecurityTest {
     }
 
     @Test
+    fun `a limited client is not forgotten while it keeps knocking`() {
+        var now = 0L
+        val limiter = RateLimitGuard(maxPerSecond = 1, nowMillis = { now }, maxClients = 2)
+        limiter.allow("192.168.1.10") shouldBe true
+        limiter.allow("192.168.1.11") shouldBe true
+        limiter.allow("192.168.1.10") shouldBe false
+        // A third client must evict the least recently seen one, not the first inserted.
+        limiter.allow("192.168.1.12") shouldBe true
+        limiter.allow("192.168.1.10") shouldBe false
+    }
+
+    @Test
+    fun `idle clients are purged before an active one is evicted`() {
+        var now = 0L
+        val limiter = RateLimitGuard(maxPerSecond = 1, nowMillis = { now }, maxClients = 2)
+        limiter.allow("192.168.1.11") shouldBe true
+        now = 500
+        limiter.allow("192.168.1.10") shouldBe true
+        now = 900
+        limiter.allow("192.168.1.11") shouldBe false
+        now = 1_100 // .11 has an empty window now, .10 is still limited
+        limiter.allow("192.168.1.12") shouldBe true
+        limiter.allow("192.168.1.10") shouldBe false
+    }
+
+    @Test
+    fun `IPv6 clients share one budget per 64-bit prefix`() {
+        val limiter = RateLimitGuard(maxPerSecond = 2, nowMillis = { 0L })
+        limiter.allow("fd12:3456:789a:1::1") shouldBe true
+        limiter.allow("[fd12:3456:789a:1::beef%eth0]") shouldBe true
+        limiter.allow("fd12:3456:789a:1:ffff::2") shouldBe false
+        limiter.allow("fd12:3456:789a:2::1") shouldBe true
+        RateLimitGuard.clientKey("192.168.1.10") shouldBe "192.168.1.10"
+        RateLimitGuard.clientKey("::ffff:192.168.1.10") shouldBe "192.168.1.10"
+    }
+
+    @Test
     fun `public clients are refused before anything else, pairing included`() =
         secured(HttpSecurity(publicGuards = listOf(PrivateNetworkGuard { "8.8.8.8" }), protectedGuards = listOf(BearerGuard(pairing)))) {
             val client = jsonClient()

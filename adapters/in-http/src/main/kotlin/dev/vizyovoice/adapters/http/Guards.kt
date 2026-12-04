@@ -51,13 +51,18 @@ class PrivateNetworkGuard(
     }
 }
 
-/** Sliding one-second window: at most [maxPerSecond] requests per client address. */
+/**
+ * Sliding one-second window: at most [maxPerSecond] requests per client. IPv6 clients are grouped by /64 prefix
+ * (one host can own a whole /64). At most [maxClients] windows are kept: idle ones are purged first, then the
+ * least recently seen client is forgotten, never one that keeps knocking.
+ */
 class RateLimitGuard(
     private val maxPerSecond: Int = DEFAULT_MAX,
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val remote: (ApplicationCall) -> String = defaultRemote,
+    private val maxClients: Int = DEFAULT_MAX_CLIENTS,
 ) : RequestGuard {
-    private val windows = LinkedHashMap<String, ArrayDeque<Long>>()
+    private val windows = LinkedHashMap<String, ArrayDeque<Long>>(INITIAL_CAPACITY, LOAD_FACTOR, true)
 
     override suspend fun check(call: ApplicationCall): GuardResult {
         if (allow(remote(call))) return GuardResult.Allowed
@@ -71,18 +76,36 @@ class RateLimitGuard(
     @Synchronized
     internal fun allow(client: String): Boolean {
         val now = nowMillis()
-        val window = windows.getOrPut(client) { ArrayDeque() }
+        val window = windows.getOrPut(clientKey(client)) { ArrayDeque() }
         while (window.isNotEmpty() && now - window.first() >= WINDOW_MILLIS) window.removeFirst()
         if (window.size >= maxPerSecond) return false
         window.addLast(now)
-        if (windows.size > MAX_CLIENTS) windows.remove(windows.keys.first())
+        if (windows.size > maxClients) {
+            windows.values.removeAll { it.isEmpty() || now - it.last() >= WINDOW_MILLIS }
+            val excess = windows.keys.take((windows.size - maxClients).coerceAtLeast(0))
+            excess.forEach(windows::remove)
+        }
         return true
     }
 
-    private companion object {
-        const val DEFAULT_MAX = 10
-        const val WINDOW_MILLIS = 1_000L
-        const val MAX_CLIENTS = 256
+    companion object {
+        private const val DEFAULT_MAX = 10
+        private const val WINDOW_MILLIS = 1_000L
+        private const val DEFAULT_MAX_CLIENTS = 256
+        private const val INITIAL_CAPACITY = 16
+        private const val LOAD_FACTOR = 0.75f
+        private const val IPV6_PREFIX_BYTES = 8
+
+        /** Rate-limit bucket of a peer address: the address itself, or its /64 prefix for IPv6. */
+        internal fun clientKey(host: String): String {
+            val literal = host.removePrefix("[").removeSuffix("]").substringBefore('%')
+            if (!literal.contains(':')) return literal
+            return when (val address = runCatching { InetAddress.getByName(literal) }.getOrNull()) {
+                is Inet6Address -> address.address.take(IPV6_PREFIX_BYTES).joinToString("") { "%02x".format(it) } + "/64"
+                is Inet4Address -> address.hostAddress
+                else -> literal
+            }
+        }
     }
 }
 
