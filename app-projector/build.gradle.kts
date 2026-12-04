@@ -12,6 +12,15 @@ android {
         applicationId = "dev.vizyovoice.hub"
         buildConfigField("String", "HUB_VERSION", "\"0.1.0\"")
     }
+    buildTypes {
+        release {
+            // No R8: the minified build never starts HubService on the projector (ADR-009).
+            // A non-debuggable build already stays under the 80 MB RAM budget (docs/DEVICE.md).
+            isMinifyEnabled = false
+            // Local install only: signed with the debug key until a real release key exists.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
 }
 
 dependencies {

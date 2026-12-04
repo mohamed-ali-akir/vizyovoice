@@ -55,7 +55,7 @@ reconnaissance vocale côté projecteur, API payantes, iOS.
 - Commande de vérification : `./gradlew check assembleDebug`
 - Dépend de : —
 - Effort conseillé : medium
-- [ ] Fait
+- [x] Fait
 
 ### J2 — Domaine (TDD) et test d'architecture
 - Livrable : `Command`, `KnownApp`, `MediaAction`, `Feedback`, erreurs métier, validation, ports entrants (`HandleUtterance`, `ExecuteCommand`, `ManageMacros`, `PairDevice`) et sortants, chaîne d'interpréteurs, test Konsist.
@@ -63,7 +63,7 @@ reconnaissance vocale côté projecteur, API payantes, iOS.
 - Commande de vérification : `./gradlew :core:domain:check :core:domain:koverVerify`
 - Dépend de : J1
 - Effort conseillé : high (règles métier et sécurité de l'appairage)
-- [ ] Fait
+- [x] Fait
 
 ### J3 — Interpréteur à règles et jeu d'évaluation
 - Livrable : `out-llm-rules`, `eval/utterances.csv` (50 phrases), module `:eval` avec tâche `run` (règles d'abord).
@@ -72,7 +72,7 @@ reconnaissance vocale côté projecteur, API payantes, iOS.
 - Dépend de : J2
 - Parallélisable avec : J4
 - Effort conseillé : medium
-- [ ] Fait
+- [x] Fait
 
 ### J4 — Contrats et serveur HTTP
 - Livrable : DTO `:core:contracts` + mapping, `in-http` (Ktor CIO, port 8765, REST + WS `/v1/events`), point d'extension d'auth.
@@ -81,7 +81,7 @@ reconnaissance vocale côté projecteur, API payantes, iOS.
 - Dépend de : J2
 - Parallélisable avec : J3
 - Effort conseillé : medium
-- [ ] Fait
+- [x] Fait
 
 ### J5 — VizyoHub sur Android
 - Livrable : `out-android` (volume, lancement d'applis, médias, overlay), `out-storage` (DataStore), `app-projector` (Koin, service foreground qui héberge Ktor, `BOOT_COMPLETED`, écran TV minimal), doc de test `curl`.
@@ -89,7 +89,7 @@ reconnaissance vocale côté projecteur, API payantes, iOS.
 - Commande de vérification : `./gradlew check assembleDebug`
 - Dépend de : J3, J4
 - Effort conseillé : medium
-- [ ] Fait
+- [x] Fait
 
 ### J6 — Télécommande et sécurité
 - Livrable : appairage PIN + Bearer, filtre IP privées, limite 10 req/s, mDNS `_vizyo._tcp` (serveur + découverte), `app-remote` (micro + `SpeechRecognizer` fr-FR, boutons rapides, WS, erreurs).
@@ -97,7 +97,7 @@ reconnaissance vocale côté projecteur, API payantes, iOS.
 - Commande de vérification : `./gradlew check assembleDebug`
 - Dépend de : J5
 - Effort conseillé : high (authentification, concurrence)
-- [ ] Fait
+- [x] Fait
 
 ### J7 — IA locale
 - Livrable : `out-llm-ollama` (tools, prompt système, timeout 2,5 s), chaîne Ollama → règles, écran de réglages (URL, modèle), overlay de retour, rapport d'éval avec Ollama.
@@ -105,7 +105,7 @@ reconnaissance vocale côté projecteur, API payantes, iOS.
 - Commande de vérification : `./gradlew :adapters:out-llm-ollama:check :eval:run`
 - Dépend de : J3, J5 (l'adaptateur seul est parallélisable avec J6)
 - Effort conseillé : medium
-- [ ] Fait
+- [x] Fait
 
 ### J8 — Finitions et portfolio
 - Livrable : macros de bout en bout, minuteur de veille (`AccessibilityService`), recherche YouTube, UI Compose TV soignée (accueil, PIN, état IA), README complet (Mermaid, installation, mesures), ARCHITECTURE.md.
