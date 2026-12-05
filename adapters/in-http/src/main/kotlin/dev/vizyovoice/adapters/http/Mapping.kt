@@ -26,6 +26,10 @@ internal fun AppDto.toDomain(): KnownApp =
         AppDto.NETFLIX -> KnownApp.NETFLIX
         AppDto.KODI -> KnownApp.KODI
         AppDto.SMARTTUBE -> KnownApp.SMARTTUBE
+        AppDto.ARTE -> KnownApp.ARTE
+        AppDto.FRANCE_TV -> KnownApp.FRANCE_TV
+        AppDto.PLUTO_TV -> KnownApp.PLUTO_TV
+        AppDto.MOLOTOV -> KnownApp.MOLOTOV
     }
 
 internal fun KnownApp.toDto(): AppDto =
@@ -34,6 +38,10 @@ internal fun KnownApp.toDto(): AppDto =
         KnownApp.NETFLIX -> AppDto.NETFLIX
         KnownApp.KODI -> AppDto.KODI
         KnownApp.SMARTTUBE -> AppDto.SMARTTUBE
+        KnownApp.ARTE -> AppDto.ARTE
+        KnownApp.FRANCE_TV -> AppDto.FRANCE_TV
+        KnownApp.PLUTO_TV -> AppDto.PLUTO_TV
+        KnownApp.MOLOTOV -> AppDto.MOLOTOV
     }
 
 internal fun MediaActionDto.toDomain(): MediaAction =

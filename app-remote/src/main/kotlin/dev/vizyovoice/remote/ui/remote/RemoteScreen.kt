@@ -87,6 +87,7 @@ private enum class MicPermission { Unknown, Denied, PermanentlyDenied }
 @Composable
 fun RemoteScreen(
     viewModel: RemoteViewModel,
+    simple: Boolean,
     onOpenMacros: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -106,8 +107,10 @@ fun RemoteScreen(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     AiStatusChip(state.aiOnline)
-                    IconButton(onClick = onOpenMacros) {
-                        Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = stringResource(R.string.macros_title))
+                    if (!simple) {
+                        IconButton(onClick = onOpenMacros) {
+                            Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = stringResource(R.string.macros_title))
+                        }
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
@@ -135,7 +138,7 @@ fun RemoteScreen(
             }
 
             if (mic.available) {
-                MicButton(listening = state.listening, onClick = mic.onClick)
+                MicButton(listening = state.listening, onClick = mic.onClick, large = simple)
                 Text(
                     stringResource(if (state.listening) R.string.mic_listening else R.string.mic_hint),
                     style = MaterialTheme.typography.bodyMedium,
@@ -161,8 +164,8 @@ fun RemoteScreen(
             }
 
             if (state.sending) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            FeedbackCard(state)
-            QuickActions(onAction = viewModel::sendQuickAction)
+            FeedbackCard(state, large = simple)
+            if (simple) BigButtons(onCommand = viewModel::sendCommand) else QuickActions(onAction = viewModel::sendQuickAction)
         }
     }
 }
@@ -272,10 +275,11 @@ private fun AiStatusChip(aiOnline: Boolean?) {
 private fun MicButton(
     listening: Boolean,
     onClick: () -> Unit,
+    large: Boolean,
 ) {
     FilledIconButton(
         onClick = onClick,
-        modifier = Modifier.size(144.dp),
+        modifier = Modifier.size(if (large) 200.dp else 144.dp),
         shape = CircleShape,
         colors =
             if (listening) {
@@ -287,7 +291,7 @@ private fun MicButton(
         Icon(
             imageVector = if (listening) Icons.Filled.Stop else Icons.Filled.Mic,
             contentDescription = stringResource(if (listening) R.string.mic_stop else R.string.mic_start),
-            modifier = Modifier.size(64.dp),
+            modifier = Modifier.size(if (large) 96.dp else 64.dp),
         )
     }
 }
@@ -337,7 +341,10 @@ private fun TypedSentence(
 }
 
 @Composable
-private fun FeedbackCard(state: RemoteUiState) {
+private fun FeedbackCard(
+    state: RemoteUiState,
+    large: Boolean,
+) {
     val feedback = state.feedback
     if (state.lastUtterance == null && feedback == null) return
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -354,7 +361,11 @@ private fun FeedbackCard(state: RemoteUiState) {
                             stringResource(if (feedback.success) R.string.feedback_success else R.string.feedback_failure),
                         tint = if (feedback.success) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error,
                     )
-                    Text(feedback.message, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text(
+                        feedback.message,
+                        style = if (large) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
                 if (feedback.offline) {
                     AssistChip(

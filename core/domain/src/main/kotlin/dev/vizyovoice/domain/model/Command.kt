@@ -87,6 +87,12 @@ enum class KnownApp(
     NETFLIX("Netflix"),
     KODI("Kodi"),
     SMARTTUBE("SmartTube"),
+
+    // Free French TV channels and replays (wave 2, n°11).
+    ARTE("Arte"),
+    FRANCE_TV("France TV"),
+    PLUTO_TV("Pluto TV"),
+    MOLOTOV("Molotov"),
 }
 
 enum class MediaAction {

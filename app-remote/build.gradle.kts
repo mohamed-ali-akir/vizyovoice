@@ -9,6 +9,8 @@ android {
         applicationId = "dev.vizyovoice.remote"
         minSdk = 26
     }
+    // Robolectric renders the screens in unit tests (screenshots of the simple mode).
+    testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
 dependencies {
@@ -30,4 +32,10 @@ dependencies {
     implementation(libs.ktor.serialization.kotlinx.json)
 
     testImplementation(libs.ktor.client.mock)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.junit4)
+    testRuntimeOnly(libs.junit.vintage.engine)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

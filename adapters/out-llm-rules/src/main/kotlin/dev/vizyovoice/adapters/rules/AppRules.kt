@@ -4,10 +4,13 @@ import dev.vizyovoice.domain.model.AvailableActions
 import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.KnownApp
 
-/** "lance YouTube", "ouvre l'appli Netflix", "mets Kodi", "smart tube" → launch an app. */
+/** "lance YouTube", "ouvre l'appli Netflix", "mets Kodi", "smart tube", "mets la chaîne Arte" → launch an app. */
 internal object LaunchAppRule : ClauseRule {
     private val PATTERN =
-        Regex("(?:(?:$START|allume|allumer|va sur|aller sur|passe sur) (?:moi )?)?(?:(?:l |une )?(?:appli|application|app) )?(?<app>$APPS)")
+        Regex(
+            "(?:(?:$START|allume|allumer|va sur|aller sur|passe sur) (?:moi )?)?" +
+                "(?:(?:l |une )?(?:appli|application|app) |la chaine )?(?<app>$APPS)",
+        )
 
     override fun parse(
         clause: Clause,

@@ -120,6 +120,14 @@ class RoutesTest {
             invalid.status shouldBe HttpStatusCode.UnprocessableEntity
             invalid.body<ErrorDto>().code shouldBe "macro_size_invalid"
 
+            // A step this projector cannot read (unknown app or type) is refused, not stored as something else.
+            val unreadable =
+                client.post(Api.MACROS) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"name":"futur","commands":[{"type":"launch_app","app":"FUTURE_APP"}]}""")
+                }
+            unreadable.status shouldBe HttpStatusCode.BadRequest
+
             client.delete("${Api.MACROS}/mode%20film").status shouldBe HttpStatusCode.NoContent
             val missing = client.delete("${Api.MACROS}/mode%20film")
             missing.status shouldBe HttpStatusCode.NotFound

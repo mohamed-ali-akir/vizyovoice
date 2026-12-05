@@ -20,6 +20,10 @@
         <package android:name="com.teamsmart.videomanager.tv" />
         <package android:name="com.liskovsoft.smarttubetv.beta" />
         <package android:name="com.liskovsoft.smarttubetv" />
+        <package android:name="tv.arte.plus7" />
+        <package android:name="fr.francetv.pluzz" />
+        <package android:name="tv.pluto.android" />
+        <package android:name="tv.molotov.app" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" android:host="www.youtube.com" />

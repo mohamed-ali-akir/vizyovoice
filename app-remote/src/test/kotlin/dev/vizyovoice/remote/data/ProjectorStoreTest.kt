@@ -46,4 +46,16 @@ class ProjectorStoreTest {
             dataStore.state.value = mutablePreferencesOf(stringPreferencesKey("projector_host") to "192.168.1.50")
             store.pairing.first().shouldBeNull()
         }
+
+    @Test
+    fun `the simplified remote choice survives forgetting the projector`() =
+        runTest {
+            val preferences = DataStoreUiPreferences(dataStore)
+            preferences.simpleMode.first() shouldBe false
+            store.save(pairing)
+            preferences.setSimpleMode(true)
+            store.clear()
+            store.pairing.first().shouldBeNull()
+            preferences.simpleMode.first() shouldBe true
+        }
 }

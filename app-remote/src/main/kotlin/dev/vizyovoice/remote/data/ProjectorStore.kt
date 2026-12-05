@@ -52,7 +52,11 @@ class ProjectorStore(
     }
 
     override suspend fun clear() {
-        dataStore.edit { it.clear() }
+        dataStore.edit { prefs ->
+            prefs.remove(HOST)
+            prefs.remove(PORT)
+            prefs.remove(TOKEN)
+        }
     }
 
     private companion object {

@@ -37,7 +37,7 @@ class RulesInterpreterTest {
     private fun commandsOf(text: String): List<Command> = interpret(text).shouldBeInstanceOf<Interpretation.Understood>().commands
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("singleCommands")
+    @MethodSource("singleCommands", "channelApps")
     fun `understands each supported phrasing`(
         text: String,
         expected: Command,
@@ -176,11 +176,32 @@ class RulesInterpreterTest {
     }
 
     @Test
+    fun `a dot ends a clause, except before a web suffix`() {
+        commandsOf("pause.lance youtube") shouldBe listOf(Media(MediaAction.PAUSE), LaunchApp(KnownApp.YOUTUBE))
+        commandsOf("Pause. Lance YouTube") shouldBe listOf(Media(MediaAction.PAUSE), LaunchApp(KnownApp.YOUTUBE))
+        commandsOf("ouvre France.TV") shouldBe listOf(LaunchApp(KnownApp.FRANCE_TV))
+    }
+
+    @Test
     fun `does not read numbers inside search queries`() {
         commandsOf("cherche les quatre saisons") shouldBe listOf(Search(KnownApp.YOUTUBE, "les quatre saisons"))
     }
 
     companion object {
+        /** Free channel apps (wave 2, n°11). */
+        @JvmStatic
+        fun channelApps(): List<Arguments> =
+            listOf(
+                arguments("mets Arte", LaunchApp(KnownApp.ARTE)),
+                arguments("mets la chaîne Arte", LaunchApp(KnownApp.ARTE)),
+                arguments("lance France TV", LaunchApp(KnownApp.FRANCE_TV)),
+                arguments("ouvre francetv", LaunchApp(KnownApp.FRANCE_TV)),
+                arguments("ouvre France.tv", LaunchApp(KnownApp.FRANCE_TV)),
+                arguments("lance Pluto TV", LaunchApp(KnownApp.PLUTO_TV)),
+                arguments("ouvre plutotv", LaunchApp(KnownApp.PLUTO_TV)),
+                arguments("démarre Molotov", LaunchApp(KnownApp.MOLOTOV)),
+            )
+
         @JvmStatic
         fun singleCommands(): List<Arguments> =
             listOf(

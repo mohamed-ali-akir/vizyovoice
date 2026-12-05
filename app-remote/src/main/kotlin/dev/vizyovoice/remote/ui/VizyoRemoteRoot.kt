@@ -22,8 +22,9 @@ import dev.vizyovoice.remote.ui.settings.SettingsScreen
 /** Entry point of the UI: picks the screen from the [AppViewModel] state. */
 @Composable
 fun VizyoRemoteRoot(container: AppContainer) {
-    val app: AppViewModel = viewModel { AppViewModel(container.store) }
+    val app: AppViewModel = viewModel { AppViewModel(container.store, container.preferences) }
     val screen by app.screen.collectAsStateWithLifecycle()
+    val simple = app.simpleMode.collectAsStateWithLifecycle().value == true
 
     when (val current = screen) {
         Screen.Loading -> {
@@ -45,6 +46,7 @@ fun VizyoRemoteRoot(container: AppContainer) {
                     val remote: RemoteViewModel = viewModel { RemoteViewModel(container.apiClient, app::onUnauthorized) }
                     RemoteScreen(
                         viewModel = remote,
+                        simple = simple,
                         onOpenMacros = { app.open(Destination.Macros) },
                         onOpenSettings = { app.open(Destination.Settings) },
                     )
@@ -56,7 +58,13 @@ fun VizyoRemoteRoot(container: AppContainer) {
                 }
 
                 Destination.Settings -> {
-                    SettingsScreen(address = current.address, onForget = app::forgetProjector, onBack = app::back)
+                    SettingsScreen(
+                        address = current.address,
+                        simple = simple,
+                        onSimpleChange = app::setSimpleMode,
+                        onForget = app::forgetProjector,
+                        onBack = app::back,
+                    )
                 }
             }
         }

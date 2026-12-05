@@ -187,7 +187,8 @@ Ratio = (impact + qualité de vie + waouh) ÷ effort, avec l'effort noté très 
 - Critères vérifiables : tests des règles et des paquets ; capture de l'écran « Papa ».
 - Dépend de : J11 (bouton Prière)
 - Effort conseillé : medium
-- [ ] Fait
+- Écart : l'extension Arte +7 de Kodi n'est pas installée (il faut ADB, coupé depuis le test du J10). Les quatre applis ne sont pas encore sur le projecteur : « lance Arte » répond pour l'instant « Arte n'est pas installée sur le projecteur ». Il suffit de les installer depuis le Play Store du projecteur, aucune mise à jour de VizyoHub n'est nécessaire.
+- [x] Fait : « mets la chaîne Arte », « lance France TV », « ouvre France.tv », « lance Pluto TV », « démarre Molotov » reconnus sans IA (paquets `tv.arte.plus7`, `fr.francetv.pluzz`, `tv.pluto.android`, `tv.molotov.app`, déclarés dans `<queries>`). Mode « Papa » : réglage « Télécommande simplifiée » de VizyoRemote, conservé quand on oublie le projecteur, appliqué dès l'ouverture sans afficher la télécommande complète. Capture rendue par Robolectric : `docs/screenshots/remote-simple.png` (gros micro, Pause, Lecture, Moins fort, Plus fort, YouTube, Prière). Un téléphone plus ancien que le projecteur ignore les applis et commandes qu'il ne connaît pas au lieu d'échouer.
 
 ### J13 — Envoi vers l'écran, voix et routines (n°6, n°19, n°5)
 - Livrable : `POST /v1/display` (photo ou message, nom de l'expéditeur) et partage depuis VizyoRemote ; serveur de voix Piper sur le PC (tâche planifiée) et lecture sur le projecteur, bulle conservée ; « dis à tout le monde que… » ; routines à heure fixe (macros planifiées, rappels parlés).

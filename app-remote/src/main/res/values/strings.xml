@@ -79,6 +79,10 @@
     <string name="app_netflix">Netflix</string>
     <string name="app_kodi">Kodi</string>
     <string name="app_smarttube">SmartTube</string>
+    <string name="app_arte">Arte</string>
+    <string name="app_france_tv">France TV</string>
+    <string name="app_pluto_tv">Pluto TV</string>
+    <string name="app_molotov">Molotov</string>
     <string name="media_play">Lecture</string>
     <string name="media_pause">Pause</string>
     <string name="media_seek_fwd">Avance rapide</string>
@@ -105,6 +109,14 @@
     <string name="tell_iftar">Heure de l’iftar</string>
     <string name="tell_suhoor">Fin du suhour</string>
     <string name="tell_ramadan">Ramadan</string>
+    <string name="settings_simple">Télécommande simplifiée</string>
+    <string name="settings_simple_hint">Six gros boutons et un gros micro, pour toute la famille.</string>
+    <string name="big_pause">Pause</string>
+    <string name="big_play">Lecture</string>
+    <string name="big_volume_down">Moins fort</string>
+    <string name="big_volume_up">Plus fort</string>
+    <string name="big_youtube">YouTube</string>
+    <string name="big_prayer">Prière</string>
     <string name="command_unsupported">Action inconnue de cette version (mettez l’appli à jour)</string>
 
     <!-- Macros -->

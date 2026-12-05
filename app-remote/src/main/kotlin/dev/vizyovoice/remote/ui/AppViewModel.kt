@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import dev.vizyovoice.remote.R
 import dev.vizyovoice.remote.data.PairingStore
 import dev.vizyovoice.remote.data.ProjectorAddress
+import dev.vizyovoice.remote.data.UiPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -32,14 +34,23 @@ sealed interface Screen {
 
 class AppViewModel(
     private val store: PairingStore,
+    private val preferences: UiPreferences = UiPreferences.InMemory(),
 ) : ViewModel() {
     private val destination = MutableStateFlow(Destination.Remote)
     private val notice = MutableStateFlow<UiText?>(null)
 
+    /** "Télécommande Papa" layout on the remote screen; null until the preference is read. */
+    val simpleMode: StateFlow<Boolean?> = preferences.simpleMode.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    // Stays on Loading until the layout preference is known: a "Papa" user never sees the full remote flash by.
     val screen: StateFlow<Screen> =
-        combine(store.pairing, destination, notice) { pairing, destination, notice ->
+        combine(store.pairing, destination, notice, simpleMode.filterNotNull()) { pairing, destination, notice, _ ->
             if (pairing == null) Screen.Pairing(notice) else Screen.Paired(pairing.address, destination)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, Screen.Loading)
+
+    fun setSimpleMode(enabled: Boolean) {
+        viewModelScope.launch { preferences.setSimpleMode(enabled) }
+    }
 
     fun open(target: Destination) {
         destination.value = target

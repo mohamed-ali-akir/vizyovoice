@@ -3,10 +3,12 @@ package dev.vizyovoice.remote.ui
 import dev.vizyovoice.remote.R
 import dev.vizyovoice.remote.data.Pairing
 import dev.vizyovoice.remote.data.ProjectorAddress
+import dev.vizyovoice.remote.data.UiPreferences
 import dev.vizyovoice.remote.testing.FakePairingStore
 import dev.vizyovoice.remote.testing.MainDispatcherExtension
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -62,6 +64,33 @@ class AppViewModelTest {
 
             // Pairing again lands on the remote.
             store.save(Pairing(address, "u".repeat(64)))
+            viewModel.screen.value shouldBe Screen.Paired(address, Destination.Remote)
+        }
+
+    @Test
+    fun `the simplified remote is off by default and can be switched on`() =
+        runTest {
+            val viewModel = AppViewModel(store, UiPreferences.InMemory())
+            viewModel.simpleMode.value shouldBe false
+            viewModel.setSimpleMode(true)
+            viewModel.simpleMode.value shouldBe true
+        }
+
+    @Test
+    fun `the remote waits for the layout preference, so the full remote never flashes by`() =
+        runTest {
+            val stored = MutableSharedFlow<Boolean>()
+            val slow =
+                object : UiPreferences {
+                    override val simpleMode = stored
+
+                    override suspend fun setSimpleMode(enabled: Boolean) = stored.emit(enabled)
+                }
+            store.save(Pairing(address, "t".repeat(64)))
+            val viewModel = AppViewModel(store, slow)
+            viewModel.screen.value shouldBe Screen.Loading
+            stored.emit(true)
+            viewModel.simpleMode.value shouldBe true
             viewModel.screen.value shouldBe Screen.Paired(address, Destination.Remote)
         }
 }

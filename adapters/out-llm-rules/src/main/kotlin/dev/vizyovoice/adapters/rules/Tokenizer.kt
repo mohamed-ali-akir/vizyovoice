@@ -17,8 +17,11 @@ internal data class Token(
 
 /** Splits text into segments (separated by hard punctuation) of folded word tokens. */
 internal object Tokenizer {
-    /** A run of letters, a run of digits ("1h30" gives 1, h, 30), or a clause-breaking punctuation mark. */
-    private val PIECE = Regex("""(\p{L}+|\p{N}+)|([,;.!?])""")
+    /**
+     * A run of letters, a run of digits ("1h30" gives 1, h, 30), or a clause-breaking punctuation mark.
+     * A dot before a web suffix ("france.tv") is part of a name, not the end of a sentence; any other dot is.
+     */
+    private val PIECE = Regex("""(\p{L}+|\p{N}+)|([,;!?]|\.(?!(?:tv|fr|com)\b))""", RegexOption.IGNORE_CASE)
 
     /** [text] must already be NFC-normalized so that token offsets point into it. */
     fun segments(text: String): List<List<Token>> {

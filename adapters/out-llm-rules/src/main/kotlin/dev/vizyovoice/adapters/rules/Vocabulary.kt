@@ -27,10 +27,16 @@ private val WORD_BOUNDARY_IN_LABEL = Regex("(?<=.)(\\p{Lu})")
 /** Spoken app names, built from [KnownApp.label]: "YouTube" also matches "you tube". */
 internal val APPS: String = KnownApp.entries.joinToString("|", "(?:", ")") { spokenForm(it) }
 
-private fun spokenForm(app: KnownApp): String = app.label.replace(WORD_BOUNDARY_IN_LABEL, " ?$1").lowercase()
+/** "France TV" also matches "francetv" and "france t v". */
+private fun spokenForm(app: KnownApp): String =
+    app.label
+        .replace(" ", "")
+        .replace(WORD_BOUNDARY_IN_LABEL, " ?$1")
+        .lowercase()
 
 /** The app named by a match of [APPS]. */
-internal fun appNamed(spoken: String): KnownApp? = KnownApp.entries.firstOrNull { it.label.lowercase() == spoken.replace(" ", "") }
+internal fun appNamed(spoken: String): KnownApp? =
+    KnownApp.entries.firstOrNull { it.label.lowercase().replace(" ", "") == spoken.replace(" ", "") }
 
 /** Extracts a command from one clause, or returns null when the clause is not about this rule. */
 internal fun interface ClauseRule {

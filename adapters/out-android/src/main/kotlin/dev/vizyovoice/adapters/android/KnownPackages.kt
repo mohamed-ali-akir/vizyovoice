@@ -24,6 +24,11 @@ object KnownPackages {
             KnownApp.NETFLIX to listOf("com.netflix.ninja", "com.netflix.mediaclient"),
             KnownApp.KODI to listOf("org.xbmc.kodi"),
             KnownApp.SMARTTUBE to SMARTTUBE,
+            // The TV and phone builds of these apps share one package name.
+            KnownApp.ARTE to listOf("tv.arte.plus7"),
+            KnownApp.FRANCE_TV to listOf("fr.francetv.pluzz"),
+            KnownApp.PLUTO_TV to listOf("tv.pluto.android"),
+            KnownApp.MOLOTOV to listOf("tv.molotov.app"),
         )
 
     /** First package of [app] accepted by [isLaunchable], or null. */

@@ -1,10 +1,60 @@
 package dev.vizyovoice.contracts
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
 
 @Serializable
-enum class AppDto { YOUTUBE, NETFLIX, KODI, SMARTTUBE }
+enum class AppDto { YOUTUBE, NETFLIX, KODI, SMARTTUBE, ARTE, FRANCE_TV, PLUTO_TV, MOLOTOV }
+
+/**
+ * A list of apps that skips the ones this version does not know: a projector updated with a new app must not
+ * break the status screen of an older phone app.
+ */
+object KnownAppsSerializer : JsonTransformingSerializer<List<AppDto>>(ListSerializer(AppDto.serializer())) {
+    private val names = AppDto.entries.map { it.name }.toSet()
+
+    override fun transformDeserialize(element: JsonElement): JsonElement =
+        if (element is JsonArray) JsonArray(element.filter { (it as? JsonPrimitive)?.content in names }) else element
+}
+
+/**
+ * A list of commands where each one this version cannot read (an app, a topic or a whole command type added by a
+ * newer projector) becomes [CommandDto.Unsupported], instead of failing the whole feedback or macro list.
+ */
+object CommandListSerializer : KSerializer<List<CommandDto>> {
+    private val delegate = ListSerializer(CommandDto.serializer())
+    override val descriptor: SerialDescriptor = delegate.descriptor
+
+    override fun serialize(
+        encoder: Encoder,
+        value: List<CommandDto>,
+    ) = delegate.serialize(encoder, value)
+
+    override fun deserialize(decoder: Decoder): List<CommandDto> {
+        val json = decoder as? JsonDecoder ?: return delegate.deserialize(decoder)
+        val items = json.decodeJsonElement() as? JsonArray ?: throw SerializationException("Expected a list of commands")
+        return items.map { item ->
+            try {
+                json.json.decodeFromJsonElement(CommandDto.serializer(), item)
+            } catch (_: SerializationException) {
+                CommandDto.Unsupported
+            } catch (_: IllegalArgumentException) {
+                CommandDto.Unsupported
+            }
+        }
+    }
+}
 
 @Serializable
 enum class MediaActionDto { PLAY, PAUSE, SEEK_FWD, SEEK_BACK }
@@ -143,6 +193,7 @@ data class CommandRequest(
 data class FeedbackDto(
     val success: Boolean,
     val message: String,
+    @Serializable(with = CommandListSerializer::class)
     val executed: List<CommandDto> = emptyList(),
     val offline: Boolean = false,
     val errorCode: String? = null,
@@ -153,6 +204,7 @@ data class FeedbackDto(
 data class StatusDto(
     val version: String,
     val volume: Int,
+    @Serializable(with = KnownAppsSerializer::class)
     val installedApps: List<AppDto>,
     val aiOnline: Boolean,
     val debugBridgeOpen: Boolean = false,
@@ -161,6 +213,7 @@ data class StatusDto(
 @Serializable
 data class MacroDto(
     val name: String,
+    @Serializable(with = CommandListSerializer::class)
     val commands: List<CommandDto>,
 )
 

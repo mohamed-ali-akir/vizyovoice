@@ -120,6 +120,10 @@ fun AppDto.label(): UiText =
             AppDto.NETFLIX -> R.string.app_netflix
             AppDto.KODI -> R.string.app_kodi
             AppDto.SMARTTUBE -> R.string.app_smarttube
+            AppDto.ARTE -> R.string.app_arte
+            AppDto.FRANCE_TV -> R.string.app_france_tv
+            AppDto.PLUTO_TV -> R.string.app_pluto_tv
+            AppDto.MOLOTOV -> R.string.app_molotov
         },
     )
 

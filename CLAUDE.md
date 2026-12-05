@@ -5,6 +5,7 @@
 - Formater : `./gradlew ktlintFormat`
 - Tests d'un module : `./gradlew :core:domain:test`
 - Couverture domaine : `./gradlew :core:domain:koverHtmlReport` (seuil 80 %, vérifié par `check`)
+- Captures des écrans du téléphone (Robolectric, sans appareil) : `./gradlew :app-remote:testDebugUnitTest --tests "*Screenshot*"` → `app-remote/build/screenshots/`
 - Évaluation des interpréteurs : `./gradlew :eval:run` (écrit `eval/REPORT.md`)
 - Installer sur le projecteur : `adb connect <IP>:5555` puis `adb install -r app-projector/build/outputs/apk/debug/app-projector-debug.apk`
 
