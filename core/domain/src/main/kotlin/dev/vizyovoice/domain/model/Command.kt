@@ -115,6 +115,11 @@ sealed interface Command {
         val fromAyah: Int = 1,
     ) : Command
 
+    /** A general question nothing else understood ("pourquoi le ciel est bleu ?"): a short spoken answer. */
+    data class Ask(
+        val question: String,
+    ) : Command
+
     /** A spoken or displayed answer: prayer times, Hijri date, Ramadan. [prayer] is set for [InfoTopic.PRAYER_TIME]. */
     data class Tell(
         val topic: InfoTopic,

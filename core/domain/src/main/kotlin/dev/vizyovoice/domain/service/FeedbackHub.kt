@@ -44,4 +44,4 @@ class FeedbackHub(
 }
 
 /** Answers and announcements that succeeded: what someone asked to hear, or what everyone must hear. */
-internal fun Feedback.isSpoken(): Boolean = success && executed.any { it is Command.Tell || it is Command.Announce }
+internal fun Feedback.isSpoken(): Boolean = success && executed.any { it is Command.Tell || it is Command.Ask || it is Command.Announce }

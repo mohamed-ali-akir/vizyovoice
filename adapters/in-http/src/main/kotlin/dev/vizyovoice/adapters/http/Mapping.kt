@@ -91,6 +91,7 @@ private fun CommandDto.assistantToDomain(): Command =
     when (this) {
         is CommandDto.ShowMessage -> Command.ShowMessage(text)
         is CommandDto.Announce -> Command.Announce(text)
+        is CommandDto.Ask -> Command.Ask(question)
         is CommandDto.Remind -> Command.Remind(minuteOfDay, text, daily)
         is CommandDto.Recite -> Command.Recite(surah, fromAyah)
         is CommandDto.Tell -> Command.Tell(InfoTopic.valueOf(topic.name), prayer?.let { Prayer.valueOf(it.name) })
@@ -103,7 +104,9 @@ internal fun CommandDto.toDomain(): Command =
             playbackToDomain()
         }
 
-        is CommandDto.ShowMessage, is CommandDto.Announce, is CommandDto.Remind, is CommandDto.Recite, is CommandDto.Tell -> {
+        is CommandDto.ShowMessage, is CommandDto.Announce, is CommandDto.Ask,
+        is CommandDto.Remind, is CommandDto.Recite, is CommandDto.Tell,
+        -> {
             assistantToDomain()
         }
 
@@ -163,6 +166,7 @@ internal fun Command.toDto(): CommandDto =
         is Command.SleepTimer -> CommandDto.SleepTimer(minutes)
         is Command.ShowMessage -> CommandDto.ShowMessage(text)
         is Command.Announce -> CommandDto.Announce(text)
+        is Command.Ask -> CommandDto.Ask(question)
         is Command.Remind -> CommandDto.Remind(minuteOfDay, text, daily)
         is Command.Recite -> CommandDto.Recite(surah, fromAyah)
         is Command.FindVideos -> CommandDto.FindVideos(query, fromChannel)

@@ -180,7 +180,7 @@ class HandleUtteranceTest {
             handle("   ").error shouldBe DomainError.EmptyUtterance
             handle("a".repeat(301)).error shouldBe DomainError.UtteranceTooLong
             interpreter.answer = Interpretation.NotUnderstood()
-            handle("quelle heure est-il").message shouldBe "Je n'ai pas compris la demande."
+            handle("banane violette").message shouldBe "Je n'ai pas compris la demande."
             interpreter.answer = Interpretation.Unavailable("timeout")
             val unavailable = handle("pause")
             unavailable.error shouldBe DomainError.AssistantUnavailable
@@ -278,7 +278,7 @@ class HandleUtteranceTest {
     fun `not understood while offline is flagged`() =
         runTest {
             interpreter.answer = Interpretation.NotUnderstood(offline = true)
-            val feedback = handle("quelle heure est-il")
+            val feedback = handle("banane violette")
             feedback.offline shouldBe true
             feedback.message shouldBe "Je n'ai pas compris la demande. (mode hors ligne)"
         }

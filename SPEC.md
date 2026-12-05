@@ -213,7 +213,7 @@ Ratio = (impact + qualité de vie + waouh) ÷ effort, avec l'effort noté très 
 - Livrable : réponse courte en français aux questions hors commande, avec refus des faits changeants ; sauvegarde de l'état du projecteur (`docs/projector-state/`) ; désactivation réversible de YouTube TV et WPS Office.
 - Dépend de : J13 (réponse parlée)
 - Effort conseillé : medium
-- [ ] Fait
+- [x] Fait (code et tests ; ADR-024 ; scripts `tools/projector/`). Écarts : ADB étant fermé, la sauvegarde et l'allègement sont des scripts PowerShell vérifiés à sec (`-DryRun`), à lancer au retour du « Débogage USB » (docs/DEVICE.md) ; en plus, l'heure et la date se demandent à la voix ; la religion renvoie à l'imam, la santé à un médecin.
 
 ### J17 — Accessibilité, Jellyfin, mode enfant (n°17, n°23, n°24)
 - Livrable : « flèche bas », « valide », « clique sur Profil » dans n'importe quelle appli ; Jellyfin serveur + client installés et lancés à la voix ; mode enfant (chaînes autorisées, minutes par jour, avertissement puis veille).

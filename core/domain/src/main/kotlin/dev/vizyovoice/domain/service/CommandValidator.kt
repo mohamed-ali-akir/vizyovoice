@@ -63,6 +63,11 @@ class CommandValidator {
                 Outcome.Failure(DomainError.DirectCommandOnly)
             }
 
+            // A question is asked by voice, with its answer now: a stored one would answer an old question.
+            macro.commands.any { it is Command.Ask } -> {
+                Outcome.Failure(DomainError.DirectCommandOnly)
+            }
+
             macro.commands.any { it is Command.Remind } -> {
                 Outcome.Failure(DomainError.ReminderInRoutine)
             }
@@ -120,12 +125,8 @@ class CommandValidator {
                     videoNumberError(command.number, available)
                 }
 
-                is Command.ShowMessage -> {
-                    messageError(command.text)
-                }
-
-                is Command.Announce -> {
-                    messageError(command.text)
+                is Command.ShowMessage, is Command.Announce, is Command.Ask -> {
+                    messageError(spokenText(command), textLimit(command))
                 }
 
                 is Command.Remind -> {
@@ -214,10 +215,25 @@ class CommandValidator {
             else -> null
         }
 
-    private fun messageError(text: String): DomainError? =
+    /** The free text of a message, an announcement or a question. */
+    private fun spokenText(command: Command): String =
+        when (command) {
+            is Command.ShowMessage -> command.text
+            is Command.Announce -> command.text
+            is Command.Ask -> command.question
+            else -> ""
+        }
+
+    /** A question may be as long as anything said; a message must fit on the screen. */
+    private fun textLimit(command: Command): Int = if (command is Command.Ask) Limits.MAX_UTTERANCE_LENGTH else Limits.MAX_MESSAGE_LENGTH
+
+    private fun messageError(
+        text: String,
+        limit: Int = Limits.MAX_MESSAGE_LENGTH,
+    ): DomainError? =
         when {
             text.isBlank() -> DomainError.MessageBlank
-            text.trim().length > Limits.MAX_MESSAGE_LENGTH -> DomainError.MessageTooLong(text.trim().length)
+            text.trim().length > limit -> DomainError.MessageTooLong(text.trim().length)
             else -> null
         }
 }

@@ -91,3 +91,15 @@ Le minuteur appelle `GLOBAL_ACTION_LOCK_SCREEN`. Sur ce projecteur, cette action
 | Minuteur de veille (1 min) | OK : le projecteur passe en veille après 60 s |
 | Appairage | OK : PIN affiché, jeton de 64 caractères hexadécimaux, 401 sans jeton |
 | IA | Ollama joignable depuis le projecteur (`aiOnline: true`), réponses `offline: false` |
+
+## Sauvegarde et allègement (J16)
+
+À lancer depuis le PC, une fois « Débogage USB » réactivé et `adb connect <IP>:5555` fait :
+
+```powershell
+.\tools\projector\Backup-Projector.ps1 -Device <IP>:5555
+.\tools\projector\Set-ProjectorApps.ps1 -Device <IP>:5555
+```
+
+- `Backup-Projector.ps1` ne change rien : il écrit dans `docs/projector-state/<date>/` la liste des applis (toutes, tierces, désactivées), les réglages `global`/`secure`/`system`, les permissions et appops de VizyoVoice et le service d'accessibilité actif. Les lignes qui identifient l'appareil ou le réseau (android_id, adresse Bluetooth, Wi-Fi, comptes, mots de passe, jetons) sont retirées ; les données privées des applis (dont le jeton d'appairage) ne sont jamais lues.
+- `Set-ProjectorApps.ps1` désactive YouTube TV (SmartTube le remplace, VizyoVoice l'ouvre en premier) et WPS Office par `pm disable-user` : rien n'est désinstallé ni effacé. La liste est gardée dans `docs/projector-state/disabled-by-vizyovoice.txt` ; `-Undo` réactive tout. `-DryRun` affiche seulement les commandes.

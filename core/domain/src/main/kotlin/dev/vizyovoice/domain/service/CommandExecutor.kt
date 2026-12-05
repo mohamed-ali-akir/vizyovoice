@@ -125,7 +125,7 @@ class CommandExecutor(
                 runMacro(command, available)
             }
 
-            is Command.DisableDebugging, is Command.OpenDebugging, is Command.Tell, is Command.Remind, is Command.Recite,
+            is Command.DisableDebugging, is Command.OpenDebugging, is Command.Tell, is Command.Ask, is Command.Remind, is Command.Recite,
             is Command.FindVideos, is Command.PickVideo, is Command.BrowseVideos,
             -> {
                 delegate(command)
@@ -284,6 +284,7 @@ internal fun Command.describe(): String =
         is Command.DisableDebugging -> "coupure du débogage ADB"
         is Command.OpenDebugging -> "ouverture du débogage ADB"
         is Command.Tell -> "réponse"
+        is Command.Ask -> "réponse à la question"
         is Command.Remind -> "rappel"
         is Command.Recite -> "récitation"
         is Command.FindVideos -> "recherche de vidéos"

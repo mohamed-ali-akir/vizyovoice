@@ -194,6 +194,12 @@ sealed interface CommandDto {
 
     /** Answers a question from data (prayer times, Hijri date, Ramadan). */
     @Serializable
+    @SerialName("ask")
+    data class Ask(
+        val question: String,
+    ) : CommandDto
+
+    @Serializable
     @SerialName("tell")
     data class Tell(
         val topic: InfoTopicDto,

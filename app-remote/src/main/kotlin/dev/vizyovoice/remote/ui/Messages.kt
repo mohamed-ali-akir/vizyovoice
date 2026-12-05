@@ -125,20 +125,12 @@ private fun CommandDto.assistantText(): UiText =
             UiText.Res(R.string.command_open_debugging, listOf(minutes))
         }
 
+        is CommandDto.Ask -> {
+            UiText.Res(R.string.command_ask, listOf(question))
+        }
+
         is CommandDto.Tell -> {
             UiText.Res(topic.labelRes())
-        }
-
-        is CommandDto.FindVideos -> {
-            UiText.Res(if (fromChannel) R.string.command_find_channel else R.string.command_find_videos, listOf(query))
-        }
-
-        is CommandDto.PickVideo -> {
-            UiText.Res(R.string.command_pick_video, listOf(number))
-        }
-
-        is CommandDto.BrowseVideos -> {
-            UiText.Res(R.string.command_browse_videos)
         }
 
         is CommandDto.Recite -> {
@@ -150,6 +142,26 @@ private fun CommandDto.assistantText(): UiText =
                 if (daily) R.string.command_remind_daily else R.string.command_remind,
                 listOf(hourMinute(minuteOfDay), text),
             )
+        }
+
+        else -> {
+            videoText()
+        }
+    }
+
+/** The numbered video grid. */
+private fun CommandDto.videoText(): UiText =
+    when (this) {
+        is CommandDto.FindVideos -> {
+            UiText.Res(if (fromChannel) R.string.command_find_channel else R.string.command_find_videos, listOf(query))
+        }
+
+        is CommandDto.PickVideo -> {
+            UiText.Res(R.string.command_pick_video, listOf(number))
+        }
+
+        is CommandDto.BrowseVideos -> {
+            UiText.Res(R.string.command_browse_videos)
         }
 
         else -> {

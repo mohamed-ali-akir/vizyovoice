@@ -94,6 +94,12 @@ internal sealed interface StoredCommand {
     ) : StoredCommand
 
     @Serializable
+    @SerialName("ask")
+    data class Ask(
+        val question: String,
+    ) : StoredCommand
+
+    @Serializable
     @SerialName("recite")
     data class Recite(
         val surah: Int,
@@ -182,6 +188,7 @@ internal fun Command.toStored(): StoredCommand =
         is Command.Announce -> StoredCommand.Announce(text)
         is Command.Remind -> StoredCommand.Remind(minuteOfDay, text, daily)
         is Command.Recite -> StoredCommand.Recite(surah, fromAyah)
+        is Command.Ask -> StoredCommand.Ask(question)
         is Command.FindVideos -> StoredCommand.FindVideos(query, fromChannel)
         is Command.PickVideo -> StoredCommand.PickVideo(number)
         is Command.BrowseVideos -> StoredCommand.BrowseVideos(action.name)
@@ -217,6 +224,8 @@ internal fun StoredCommand.toDomain(): Command? =
         is StoredCommand.Remind -> Command.Remind(minuteOfDay, text, daily)
 
         is StoredCommand.Recite -> Command.Recite(surah, fromAyah)
+
+        is StoredCommand.Ask -> Command.Ask(question)
 
         is StoredCommand.FindVideos -> Command.FindVideos(query, fromChannel)
 

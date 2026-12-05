@@ -38,6 +38,7 @@ object CommandCodec {
             "sleep_timer" -> Command.SleepTimer(argument.toInt())
             "show_message" -> Command.ShowMessage(argument)
             "announce" -> Command.Announce(argument)
+            "ask" -> Command.Ask(argument)
             "remind" -> parseRemind(argument)
             "find_videos" -> Command.FindVideos(argument)
             "find_channel" -> Command.FindVideos(argument, fromChannel = true)
@@ -64,6 +65,7 @@ object CommandCodec {
             is Command.SleepTimer -> "sleep_timer:${command.minutes}"
             is Command.ShowMessage -> "show_message:${command.text}"
             is Command.Announce -> "announce:${command.text}"
+            is Command.Ask -> "ask:${command.question}"
             is Command.Remind -> formatRemind(command)
             is Command.FindVideos -> "${if (command.fromChannel) "find_channel" else "find_videos"}:${command.query}"
             is Command.PickVideo -> "pick_video:${command.number}"

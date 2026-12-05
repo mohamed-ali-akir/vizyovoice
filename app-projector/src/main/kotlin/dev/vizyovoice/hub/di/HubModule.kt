@@ -16,6 +16,7 @@ import dev.vizyovoice.adapters.http.HttpDependencies
 import dev.vizyovoice.adapters.http.HttpSecurity
 import dev.vizyovoice.adapters.http.VizyoHttpServer
 import dev.vizyovoice.adapters.mawaqit.MawaqitPrayerTimes
+import dev.vizyovoice.adapters.ollama.OllamaAnswerer
 import dev.vizyovoice.adapters.ollama.OllamaConfig
 import dev.vizyovoice.adapters.ollama.OllamaInterpreter
 import dev.vizyovoice.adapters.quran.AlQuranCloud
@@ -36,6 +37,7 @@ import dev.vizyovoice.domain.port.inbound.ManageRoutines
 import dev.vizyovoice.domain.port.inbound.ObserveFeedback
 import dev.vizyovoice.domain.port.inbound.PairDevice
 import dev.vizyovoice.domain.port.inbound.ShowOnScreen
+import dev.vizyovoice.domain.port.outbound.AnswerPort
 import dev.vizyovoice.domain.port.outbound.AppLauncherPort
 import dev.vizyovoice.domain.port.outbound.Clock
 import dev.vizyovoice.domain.port.outbound.DebugBridgePort
@@ -54,6 +56,7 @@ import dev.vizyovoice.domain.port.outbound.VideoFinderPort
 import dev.vizyovoice.domain.port.outbound.VideoGridPort
 import dev.vizyovoice.domain.port.outbound.VolumePort
 import dev.vizyovoice.domain.port.outbound.WeatherPort
+import dev.vizyovoice.domain.service.AnswerService
 import dev.vizyovoice.domain.service.AssistantActions
 import dev.vizyovoice.domain.service.AvailableActionsProvider
 import dev.vizyovoice.domain.service.CommandExecutor
@@ -72,6 +75,7 @@ import dev.vizyovoice.domain.service.ManageRoutinesService
 import dev.vizyovoice.domain.service.PairDeviceService
 import dev.vizyovoice.domain.service.PrayerAlertService
 import dev.vizyovoice.domain.service.PrayerService
+import dev.vizyovoice.domain.service.Prefetch
 import dev.vizyovoice.domain.service.QuranService
 import dev.vizyovoice.domain.service.RoutineScheduler
 import dev.vizyovoice.domain.service.SecureSecretGenerator
@@ -172,6 +176,10 @@ private fun Module.interpreters() {
         val settings = get<SettingsStore>()
         OllamaInterpreter.create { settings.settings.first().let { OllamaConfig(it.ollamaUrl, it.model) } }
     }
+    single<AnswerPort> {
+        val settings = get<SettingsStore>()
+        OllamaAnswerer.create { settings.settings.first().let { OllamaConfig(it.ollamaUrl, it.model) } }
+    }
     // Chain of responsibility: local LLM first, French rules when it is offline or does not understand.
     single<InterpreterPort> {
         val rules = RulesInterpreter()
@@ -221,6 +229,7 @@ private fun Module.assistantServices() {
     }
     singleOf(::PrayerService)
     single<WeatherPort> { OpenMeteoWeather.create() }
+    singleOf(::AnswerService) { bind<Prefetch>() }
     singleOf(::WeatherService)
     singleOf(::HomeService) { bind<HomeBoard>() }
     single { ManageRoutinesService(get(), get(), get()) } bind ManageRoutines::class
@@ -233,6 +242,7 @@ private fun Module.assistantServices() {
             get<PrayerService>(),
             get<ManageRoutinesService>(),
             get<QuranService>(),
+            get<AnswerService>(),
             get<VideoPickerService>(),
             get<ShowOnScreenService>(),
         )

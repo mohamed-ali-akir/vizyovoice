@@ -28,12 +28,28 @@ class AvailableActionsProvider(
         )
 }
 
+/**
+ * Slow work for valid commands done before the executor's lock is taken (an LLM answer takes seconds): meanwhile
+ * "pause" or the volume keys still run.
+ */
+fun interface Prefetch {
+    suspend fun before(commands: List<Command>)
+
+    /** Forgets what [before] prepared and the executor did not use (a command before it failed). */
+    fun after(commands: List<Command>) = Unit
+
+    companion object {
+        val NONE = Prefetch { }
+    }
+}
+
 /** Validates then executes, and turns the report into a [Feedback]. Shared by both use cases. */
 class CommandPipeline(
     private val storage: StoragePort,
     private val validator: CommandValidator,
     private val executor: CommandExecutor,
     private val hub: FeedbackHub,
+    private val prefetch: Prefetch = Prefetch.NONE,
 ) {
     suspend fun run(
         commands: List<Command>,
@@ -50,7 +66,13 @@ class CommandPipeline(
                 }
 
                 is Outcome.Success -> {
-                    val report = executor.execute(checked.value, available)
+                    val report =
+                        try {
+                            safely(Unit) { prefetch.before(checked.value) }
+                            executor.execute(checked.value, available)
+                        } finally {
+                            prefetch.after(checked.value)
+                        }
                     val summary = report.phrases.joinToString(", ")
                     val message =
                         when {
@@ -118,7 +140,12 @@ class HandleUtteranceService(
             }
 
             is Interpretation.NotUnderstood -> {
-                pipeline.reject(DomainError.NotUnderstood, offline = interpretation.offline, utterance = utterance)
+                // Not a command, but a question: a short spoken answer rather than "pas compris".
+                if (Questions.isQuestion(utterance) && (!interpretation.offline || Questions.answeredLocally(utterance))) {
+                    pipeline.run(listOf(Command.Ask(utterance)), actions, interpretation.offline, utterance)
+                } else {
+                    pipeline.reject(DomainError.NotUnderstood, offline = interpretation.offline, utterance = utterance)
+                }
             }
 
             is Interpretation.Unavailable -> {
