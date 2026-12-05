@@ -12,6 +12,7 @@ import dev.vizyovoice.contracts.RoutineDto
 import dev.vizyovoice.contracts.StatusDto
 import dev.vizyovoice.domain.error.DomainError
 import dev.vizyovoice.domain.model.AlertMode
+import dev.vizyovoice.domain.model.BrowseAction
 import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.Feedback
 import dev.vizyovoice.domain.model.HubStatus
@@ -67,26 +68,88 @@ internal fun MediaAction.toDto(): MediaActionDto =
         MediaAction.SEEK_BACK -> MediaActionDto.SEEK_BACK
     }
 
-internal fun CommandDto.toDomain(): Command =
+private fun CommandDto.videoToDomain(): Command =
     when (this) {
-        is CommandDto.SetVolume -> Command.SetVolume(level)
-        is CommandDto.AdjustVolume -> Command.AdjustVolume(delta)
-        is CommandDto.LaunchApp -> Command.LaunchApp(app.toDomain())
-        is CommandDto.Search -> Command.Search(app.toDomain(), query)
-        is CommandDto.PlayVideo -> Command.PlayVideo(query, latest)
+        is CommandDto.FindVideos -> Command.FindVideos(query, fromChannel)
+        is CommandDto.PickVideo -> Command.PickVideo(number)
+        is CommandDto.BrowseVideos -> Command.BrowseVideos(browseAction(action))
+        else -> throw BadRequestException("not a video command")
+    }
+
+private fun browseAction(name: String): BrowseAction =
+    BrowseAction.entries.firstOrNull { it.name == name } ?: throw BadRequestException("unknown action")
+
+private fun CommandDto.playbackToDomain(): Command =
+    when (this) {
         is CommandDto.Media -> Command.Media(action.toDomain())
-        is CommandDto.SleepTimer -> Command.SleepTimer(minutes)
+        is CommandDto.SeekTo -> Command.SeekTo(seconds)
+        is CommandDto.SeekBy -> Command.SeekBy(seconds)
+        else -> throw BadRequestException("not a playback command")
+    }
+
+private fun CommandDto.assistantToDomain(): Command =
+    when (this) {
         is CommandDto.ShowMessage -> Command.ShowMessage(text)
         is CommandDto.Announce -> Command.Announce(text)
         is CommandDto.Remind -> Command.Remind(minuteOfDay, text, daily)
         is CommandDto.Recite -> Command.Recite(surah, fromAyah)
-        is CommandDto.RunMacro -> Command.RunMacro(name)
-        is CommandDto.SeekTo -> Command.SeekTo(seconds)
-        is CommandDto.SeekBy -> Command.SeekBy(seconds)
-        is CommandDto.DisableDebugging -> Command.DisableDebugging
-        is CommandDto.OpenDebugging -> Command.OpenDebugging(minutes)
         is CommandDto.Tell -> Command.Tell(InfoTopic.valueOf(topic.name), prayer?.let { Prayer.valueOf(it.name) })
-        is CommandDto.Unsupported -> throw BadRequestException("unsupported command")
+        else -> throw BadRequestException("not an assistant command")
+    }
+
+internal fun CommandDto.toDomain(): Command =
+    when (this) {
+        is CommandDto.Media, is CommandDto.SeekTo, is CommandDto.SeekBy -> {
+            playbackToDomain()
+        }
+
+        is CommandDto.ShowMessage, is CommandDto.Announce, is CommandDto.Remind, is CommandDto.Recite, is CommandDto.Tell -> {
+            assistantToDomain()
+        }
+
+        is CommandDto.SetVolume -> {
+            Command.SetVolume(level)
+        }
+
+        is CommandDto.AdjustVolume -> {
+            Command.AdjustVolume(delta)
+        }
+
+        is CommandDto.LaunchApp -> {
+            Command.LaunchApp(app.toDomain())
+        }
+
+        is CommandDto.Search -> {
+            Command.Search(app.toDomain(), query)
+        }
+
+        is CommandDto.PlayVideo -> {
+            Command.PlayVideo(query, latest)
+        }
+
+        is CommandDto.SleepTimer -> {
+            Command.SleepTimer(minutes)
+        }
+
+        is CommandDto.FindVideos, is CommandDto.PickVideo, is CommandDto.BrowseVideos -> {
+            videoToDomain()
+        }
+
+        is CommandDto.RunMacro -> {
+            Command.RunMacro(name)
+        }
+
+        is CommandDto.DisableDebugging -> {
+            Command.DisableDebugging
+        }
+
+        is CommandDto.OpenDebugging -> {
+            Command.OpenDebugging(minutes)
+        }
+
+        is CommandDto.Unsupported -> {
+            throw BadRequestException("unsupported command")
+        }
     }
 
 internal fun Command.toDto(): CommandDto =
@@ -102,6 +165,9 @@ internal fun Command.toDto(): CommandDto =
         is Command.Announce -> CommandDto.Announce(text)
         is Command.Remind -> CommandDto.Remind(minuteOfDay, text, daily)
         is Command.Recite -> CommandDto.Recite(surah, fromAyah)
+        is Command.FindVideos -> CommandDto.FindVideos(query, fromChannel)
+        is Command.PickVideo -> CommandDto.PickVideo(number)
+        is Command.BrowseVideos -> CommandDto.BrowseVideos(action.name)
         is Command.RunMacro -> CommandDto.RunMacro(name)
         is Command.SeekTo -> CommandDto.SeekTo(seconds)
         is Command.SeekBy -> CommandDto.SeekBy(seconds)

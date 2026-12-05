@@ -89,6 +89,17 @@ class FakeVideoFinder(
         if (crash) error("network down")
         return found
     }
+
+    var listed: List<FoundVideo> = emptyList()
+
+    override suspend fun list(
+        query: String,
+        fromChannel: Boolean,
+    ): List<FoundVideo> {
+        log.calls += "list:$query:${if (fromChannel) "channel" else "search"}"
+        if (crash) error("network down")
+        return listed
+    }
 }
 
 class FakeMedia(
@@ -272,4 +283,20 @@ class FakeRecitation : dev.vizyovoice.domain.port.outbound.RecitationPort {
     }
 
     override suspend fun stop(): Boolean = (playing != null).also { playing = null }
+}
+
+class FakeVideoGrid : dev.vizyovoice.domain.port.outbound.VideoGridPort {
+    var page: dev.vizyovoice.domain.port.outbound.VideoPage? = null
+    var works = true
+
+    override suspend fun show(page: dev.vizyovoice.domain.port.outbound.VideoPage): Boolean {
+        if (works) this.page = page
+        return works
+    }
+
+    override suspend fun close() {
+        page = null
+    }
+
+    override suspend fun isShowing(): Boolean = page != null
 }

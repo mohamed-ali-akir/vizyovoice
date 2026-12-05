@@ -2,19 +2,31 @@ package dev.vizyovoice.domain.port.inbound
 
 import dev.vizyovoice.domain.error.Outcome
 import dev.vizyovoice.domain.model.Command
+import dev.vizyovoice.domain.model.DailyVerse
 import dev.vizyovoice.domain.model.Feedback
+import dev.vizyovoice.domain.model.HomeDay
 import dev.vizyovoice.domain.model.HubStatus
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.PairingChallenge
 import dev.vizyovoice.domain.model.PairingState
 import dev.vizyovoice.domain.model.PrayerAlerts
 import dev.vizyovoice.domain.model.Routine
+import dev.vizyovoice.domain.model.Weather
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Text → interpretation → validation → execution → feedback. */
 fun interface HandleUtterance {
     suspend operator fun invoke(text: String): Feedback
+}
+
+/** What the projector's home screen shows; each part is null when its source cannot be read. */
+interface HomeBoard {
+    suspend fun day(): HomeDay
+
+    suspend fun weather(): Weather?
+
+    suspend fun verse(): DailyVerse?
 }
 
 /** A direct command from a remote button, without any interpreter. */

@@ -26,6 +26,7 @@ internal object LaunchAppRule : ClauseRule {
 
 /** "cherche X sur YouTube", "recherche X" (YouTube by default), "cherche X sur Netflix" → search. */
 internal object SearchRule : ClauseRule {
+    private val VIDEOS_OF = Regex("^(?:des |les )?vid[ée]os (?:de |d'|d’|sur |avec )", RegexOption.IGNORE_CASE)
     private const val SEARCH = "(?:cherche|cherches|chercher|recherche|recherches|rechercher|trouve|trouver|tape)(?: moi)?"
 
     private val PATTERNS =
@@ -40,8 +41,15 @@ internal object SearchRule : ClauseRule {
     ): Command? {
         val match = PATTERNS.firstNotNullOfOrNull { it.matchEntire(clause.keys) } ?: return null
         val query = match.groups["query"] ?: return null
-        val app = match.groups["app"]?.let { appNamed(it.value) } ?: KnownApp.YOUTUBE
+        // No app named: the numbered grid on the projector ("mets la 3"), rather than YouTube's own search page.
+        val app = match.groups["app"]?.let { appNamed(it.value) } ?: return Command.FindVideos(videosOf(clause.original(query.range)))
         return Command.Search(app, clause.original(query.range))
+    }
+
+    /** "des vidéos de chats" -> "chats": the grid already holds videos. */
+    private fun videosOf(query: String): String {
+        val trimmed = query.replace(VIDEOS_OF, "")
+        return trimmed.ifBlank { query }
     }
 }
 

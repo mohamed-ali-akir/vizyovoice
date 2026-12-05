@@ -1,6 +1,7 @@
 package dev.vizyovoice.adapters.rules
 
 import dev.vizyovoice.domain.model.AvailableActions
+import dev.vizyovoice.domain.model.BrowseAction
 import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.Command.AdjustVolume
 import dev.vizyovoice.domain.model.Command.LaunchApp
@@ -131,7 +132,7 @@ class RulesInterpreterTest {
     @Test
     fun `keeps the original wording of search queries and messages`() {
         commandsOf("Cherche « Les Misérables » sur Netflix") shouldBe listOf(Search(KnownApp.NETFLIX, "Les Misérables"))
-        commandsOf("recherche l'exorciste") shouldBe listOf(Search(KnownApp.YOUTUBE, "l'exorciste"))
+        commandsOf("recherche l'exorciste") shouldBe listOf(Command.FindVideos("l'exorciste"))
         commandsOf("Affiche Bonne nuit à l'écran") shouldBe listOf(ShowMessage("Bonne nuit"))
     }
 
@@ -141,6 +142,11 @@ class RulesInterpreterTest {
         commandsOf("mets la nouvelle vidéo de Squeezie sur YouTube") shouldBe listOf(PlayVideo("Squeezie", latestFromChannel = true))
         commandsOf("la dernière vidéo d'Amixem") shouldBe listOf(PlayVideo("Amixem", latestFromChannel = true))
         commandsOf("mets une vidéo de chats") shouldBe listOf(PlayVideo("chats"))
+        commandsOf("ouvre la chaîne Arte") shouldBe listOf(LaunchApp(KnownApp.ARTE))
+        commandsOf("va sur la chaîne YouTube") shouldBe listOf(LaunchApp(KnownApp.YOUTUBE))
+        // Weather words inside another command stay in it.
+        commandsOf("annonce qu'il va pleuvoir").single().shouldBeInstanceOf<Command.Announce>()
+        commandsOf("affiche il neige").single().shouldBeInstanceOf<Command.ShowMessage>()
         commandsOf("joue des vidéos de cuisine sur YouTube") shouldBe listOf(PlayVideo("cuisine"))
         commandsOf("montre-moi une vidéo sur les pyramides") shouldBe listOf(PlayVideo("les pyramides"))
     }
@@ -241,7 +247,7 @@ class RulesInterpreterTest {
 
     @Test
     fun `does not read numbers inside search queries`() {
-        commandsOf("cherche les quatre saisons") shouldBe listOf(Search(KnownApp.YOUTUBE, "les quatre saisons"))
+        commandsOf("cherche les quatre saisons") shouldBe listOf(Command.FindVideos("les quatre saisons"))
     }
 
     companion object {
@@ -289,7 +295,7 @@ class RulesInterpreterTest {
                 arguments("lance smart tube", LaunchApp(KnownApp.SMARTTUBE)),
                 arguments("ouvre l'appli you tube", LaunchApp(KnownApp.YOUTUBE)),
                 arguments("cherche lofi hip hop sur YouTube", Search(KnownApp.YOUTUBE, "lofi hip hop")),
-                arguments("recherche recette de crêpes", Search(KnownApp.YOUTUBE, "recette de crêpes")),
+                arguments("recherche recette de crêpes", Command.FindVideos("recette de crêpes")),
                 arguments("cherche Stranger Things sur Netflix", Search(KnownApp.NETFLIX, "Stranger Things")),
                 arguments("cherche sur Netflix la casa de papel", Search(KnownApp.NETFLIX, "la casa de papel")),
                 arguments("pause", Media(MediaAction.PAUSE)),
@@ -355,6 +361,35 @@ class RulesInterpreterTest {
             ?.commands
             .orEmpty()
             .filterIsInstance<Command.Recite>()
+            .shouldBeEmpty()
+    }
+
+    @Test
+    fun `video grid by search or channel, then numbers and browsing only while it is on screen`() {
+        commandsOf("cherche des vidéos de chats") shouldBe listOf(Command.FindVideos("chats"))
+        commandsOf("montre la chaîne de Cuisine Ensemble") shouldBe listOf(Command.FindVideos("Cuisine Ensemble", fromChannel = true))
+        commandsOf("montre-moi les vidéos de la chaîne MrBeast") shouldBe listOf(Command.FindVideos("MrBeast", fromChannel = true))
+        commandsOf("mets une vidéo de chats") shouldBe listOf(PlayVideo("chats"))
+
+        val grid = AvailableActions(KnownApp.entries.toSet(), emptySet(), gridVideos = 20)
+
+        fun onGrid(text: String) = interpret(text, grid).shouldBeInstanceOf<Interpretation.Understood>().commands
+        onGrid("mets la 5") shouldBe listOf(Command.PickVideo(5))
+        onGrid("la douze") shouldBe listOf(Command.PickVideo(12))
+        onGrid("numéro 3") shouldBe listOf(Command.PickVideo(3))
+        onGrid("lance la vidéo 7") shouldBe listOf(Command.PickVideo(7))
+        onGrid("page suivante") shouldBe listOf(Command.BrowseVideos(BrowseAction.NEXT_PAGE))
+        onGrid("suivant") shouldBe listOf(Command.BrowseVideos(BrowseAction.NEXT_PAGE))
+        onGrid("page précédente") shouldBe listOf(Command.BrowseVideos(BrowseAction.PREVIOUS_PAGE))
+        onGrid("trie par popularité") shouldBe listOf(Command.BrowseVideos(BrowseAction.MOST_VIEWED))
+        onGrid("les plus vues") shouldBe listOf(Command.BrowseVideos(BrowseAction.MOST_VIEWED))
+        onGrid("ordre normal") shouldBe listOf(Command.BrowseVideos(BrowseAction.FIRST_ORDER))
+        onGrid("ferme la liste") shouldBe listOf(Command.BrowseVideos(BrowseAction.CLOSE))
+        // No grid: "mets la 5" is not a video number.
+        (interpret("mets la 5") as? Interpretation.Understood)
+            ?.commands
+            .orEmpty()
+            .filterIsInstance<Command.PickVideo>()
             .shouldBeEmpty()
     }
 }

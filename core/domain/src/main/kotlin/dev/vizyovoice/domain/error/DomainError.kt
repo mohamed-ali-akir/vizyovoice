@@ -55,6 +55,15 @@ sealed class DomainError(
 
     data object QueryBlank : DomainError("La recherche est vide.")
 
+    data object NoVideoFound : DomainError("Aucune vidéo trouvée sur YouTube.")
+
+    data object NoVideoGrid : DomainError("Aucune liste de vidéos à l'écran : dites d'abord « cherche… ».")
+
+    data class VideoNumberInvalid(
+        val number: Int,
+        val count: Int,
+    ) : DomainError("Il n'y a pas de vidéo $number (de 1 à $count).")
+
     data class QueryTooLong(
         val length: Int,
     ) : DomainError("La recherche est trop longue ($length caractères, maximum ${Limits.MAX_QUERY_LENGTH}).")
@@ -124,6 +133,9 @@ sealed class DomainError(
 
     data object QuranUnavailable :
         DomainError("Le Coran n'a pas pu être chargé : vérifiez la connexion Internet du projecteur.")
+
+    data object WeatherUnavailable :
+        DomainError("Météo indisponible : vérifiez la connexion Internet du projecteur.")
 
     data object PrayerTimesUnavailable :
         DomainError("Horaires de prière indisponibles : la page Mawaqit de la mosquée n'a pas encore pu être lue.")

@@ -28,6 +28,7 @@ include(
     ":adapters:out-youtube",
     ":adapters:out-mawaqit",
     ":adapters:out-quran",
+    ":adapters:out-weather",
     ":adapters:out-voice",
     ":app-projector",
     ":app-remote",

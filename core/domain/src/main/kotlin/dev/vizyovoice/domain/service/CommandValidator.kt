@@ -76,6 +76,24 @@ class CommandValidator {
         }
     }
 
+    private fun youTubeQueryError(
+        query: String,
+        available: AvailableActions,
+    ): DomainError? = appError(KnownApp.YOUTUBE, available) ?: queryError(query)
+
+    /** A number of the grid on screen; with no grid, any number is refused. */
+    private fun videoNumberError(
+        number: Int,
+        available: AvailableActions,
+    ): DomainError? =
+        DomainError.VideoNumberInvalid(number, available.gridVideos).takeUnless { number in 1..maxOf(available.gridVideos, 1) }
+
+    private fun reminderError(command: Command.Remind): DomainError? =
+        DomainError
+            .RoutineTimeInvalid(command.minuteOfDay)
+            .takeUnless { command.minuteOfDay in 0 until Limits.MINUTES_PER_DAY }
+            ?: messageError(command.text)
+
     fun validate(
         command: Command,
         available: AvailableActions,
@@ -91,7 +109,15 @@ class CommandValidator {
                 }
 
                 is Command.PlayVideo -> {
-                    appError(KnownApp.YOUTUBE, available) ?: queryError(command.query)
+                    youTubeQueryError(command.query, available)
+                }
+
+                is Command.FindVideos -> {
+                    youTubeQueryError(command.query, available)
+                }
+
+                is Command.PickVideo -> {
+                    videoNumberError(command.number, available)
                 }
 
                 is Command.ShowMessage -> {
@@ -103,10 +129,7 @@ class CommandValidator {
                 }
 
                 is Command.Remind -> {
-                    DomainError
-                        .RoutineTimeInvalid(command.minuteOfDay)
-                        .takeUnless { command.minuteOfDay in 0 until Limits.MINUTES_PER_DAY }
-                        ?: messageError(command.text)
+                    reminderError(command)
                 }
 
                 is Command.RunMacro -> {

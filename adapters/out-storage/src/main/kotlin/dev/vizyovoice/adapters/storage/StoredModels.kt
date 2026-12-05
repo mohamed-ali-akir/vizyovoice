@@ -1,5 +1,6 @@
 package dev.vizyovoice.adapters.storage
 
+import dev.vizyovoice.domain.model.BrowseAction
 import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.InfoTopic
 import dev.vizyovoice.domain.model.KnownApp
@@ -100,6 +101,26 @@ internal sealed interface StoredCommand {
     ) : StoredCommand
 
     @Serializable
+    @SerialName("find_videos")
+    data class FindVideos(
+        val query: String,
+        val fromChannel: Boolean = false,
+    ) : StoredCommand
+
+    @Serializable
+    @SerialName("pick_video")
+    data class PickVideo(
+        val number: Int,
+    ) : StoredCommand
+
+    /** [action]: NEXT_PAGE, PREVIOUS_PAGE, MOST_VIEWED, FIRST_ORDER or CLOSE. */
+    @Serializable
+    @SerialName("browse_videos")
+    data class BrowseVideos(
+        val action: String,
+    ) : StoredCommand
+
+    @Serializable
     @SerialName("run_macro")
     data class RunMacro(
         val name: String,
@@ -161,6 +182,9 @@ internal fun Command.toStored(): StoredCommand =
         is Command.Announce -> StoredCommand.Announce(text)
         is Command.Remind -> StoredCommand.Remind(minuteOfDay, text, daily)
         is Command.Recite -> StoredCommand.Recite(surah, fromAyah)
+        is Command.FindVideos -> StoredCommand.FindVideos(query, fromChannel)
+        is Command.PickVideo -> StoredCommand.PickVideo(number)
+        is Command.BrowseVideos -> StoredCommand.BrowseVideos(action.name)
         is Command.RunMacro -> StoredCommand.RunMacro(name)
         is Command.SeekTo -> StoredCommand.SeekTo(seconds)
         is Command.SeekBy -> StoredCommand.SeekBy(seconds)
@@ -173,21 +197,44 @@ internal fun Command.toStored(): StoredCommand =
 internal fun StoredCommand.toDomain(): Command? =
     when (this) {
         is StoredCommand.SetVolume -> Command.SetVolume(level)
+
         is StoredCommand.AdjustVolume -> Command.AdjustVolume(delta)
+
         is StoredCommand.LaunchApp -> app.knownApp()?.let { Command.LaunchApp(it) }
+
         is StoredCommand.Search -> app.knownApp()?.let { Command.Search(it, query) }
+
         is StoredCommand.PlayVideo -> Command.PlayVideo(query, latest)
+
         is StoredCommand.Media -> MediaAction.entries.firstOrNull { it.name == action }?.let { Command.Media(it) }
+
         is StoredCommand.SleepTimer -> Command.SleepTimer(minutes)
+
         is StoredCommand.ShowMessage -> Command.ShowMessage(text)
+
         is StoredCommand.Announce -> Command.Announce(text)
+
         is StoredCommand.Remind -> Command.Remind(minuteOfDay, text, daily)
+
         is StoredCommand.Recite -> Command.Recite(surah, fromAyah)
+
+        is StoredCommand.FindVideos -> Command.FindVideos(query, fromChannel)
+
+        is StoredCommand.PickVideo -> Command.PickVideo(number)
+
+        // An action this version does not know (stored by a newer one) drops the command, not the macro file.
+        is StoredCommand.BrowseVideos -> BrowseAction.entries.firstOrNull { it.name == action }?.let(Command::BrowseVideos)
+
         is StoredCommand.RunMacro -> Command.RunMacro(name)
+
         is StoredCommand.SeekTo -> Command.SeekTo(seconds)
+
         is StoredCommand.SeekBy -> Command.SeekBy(seconds)
+
         is StoredCommand.DisableDebugging -> Command.DisableDebugging
+
         is StoredCommand.OpenDebugging -> Command.OpenDebugging(minutes)
+
         is StoredCommand.Tell -> tell()
     }
 

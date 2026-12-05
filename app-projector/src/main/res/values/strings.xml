@@ -15,6 +15,10 @@
     <string name="home_sleep_timer_missing">Minuteur de veille inactif : activez « VizyoVoice — minuteur de veille » dans Paramètres → Accessibilité.</string>
     <string name="home_pair">Appairer un téléphone</string>
     <string name="home_settings">Réglages de l\'IA</string>
+    <string name="home_next_prayer">Prochaine prière : %1$s</string>
+    <string name="home_today">Aujourd\'hui</string>
+    <string name="home_tomorrow">Demain</string>
+    <string name="home_verse_title">Verset du jour</string>
     <string name="pair_title">Code d\'appairage</string>
     <string name="pair_hint">Saisissez ce code dans l\'appli VizyoRemote.</string>
     <string name="pair_remaining">Valable encore %1$d s</string>

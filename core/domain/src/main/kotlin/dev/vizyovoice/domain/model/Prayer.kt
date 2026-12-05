@@ -70,4 +70,6 @@ enum class InfoTopic {
     IFTAR,
     SUHOOR,
     RAMADAN,
+    WEATHER,
+    WEATHER_TOMORROW,
 }

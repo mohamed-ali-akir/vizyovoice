@@ -16,6 +16,8 @@ data class Macro(
 data class AvailableActions(
     val installedApps: Set<KnownApp>,
     val macroNames: Set<String>,
+    /** Videos in the numbered grid on screen, 0 when none: "mets la 5" only means a video while one is shown. */
+    val gridVideos: Int = 0,
 )
 
 /**

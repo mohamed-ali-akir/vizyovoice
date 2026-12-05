@@ -125,7 +125,9 @@ class CommandExecutor(
                 runMacro(command, available)
             }
 
-            is Command.DisableDebugging, is Command.OpenDebugging, is Command.Tell, is Command.Remind, is Command.Recite -> {
+            is Command.DisableDebugging, is Command.OpenDebugging, is Command.Tell, is Command.Remind, is Command.Recite,
+            is Command.FindVideos, is Command.PickVideo, is Command.BrowseVideos,
+            -> {
                 delegate(command)
             }
         }
@@ -284,6 +286,9 @@ internal fun Command.describe(): String =
         is Command.Tell -> "réponse"
         is Command.Remind -> "rappel"
         is Command.Recite -> "récitation"
+        is Command.FindVideos -> "recherche de vidéos"
+        is Command.PickVideo -> "vidéo $number"
+        is Command.BrowseVideos -> "liste de vidéos"
     }
 
 private const val SECONDS_PER_MINUTE = 60

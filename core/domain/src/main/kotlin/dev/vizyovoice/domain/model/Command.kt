@@ -56,6 +56,25 @@ sealed interface Command {
         val name: String,
     ) : Command
 
+    /**
+     * Numbered grid of videos for [query] ("cherche des recettes de couscous"), or of the latest uploads of the
+     * channel named [query] with [fromChannel] ("montre la chaîne de Cuisine Ensemble").
+     */
+    data class FindVideos(
+        val query: String,
+        val fromChannel: Boolean = false,
+    ) : Command
+
+    /** Plays video [number] of the grid on screen ("mets la 5"). */
+    data class PickVideo(
+        val number: Int,
+    ) : Command
+
+    /** Moves through or sorts the grid on screen ("page suivante", "trie par popularité", "ferme"). */
+    data class BrowseVideos(
+        val action: BrowseAction,
+    ) : Command
+
     /** Moves the playing video to an absolute position ("mets la vidéo à 10 minutes"), 0..6 h. */
     data class SeekTo(
         val seconds: Int,
@@ -117,6 +136,14 @@ enum class KnownApp(
     FRANCE_TV("France TV"),
     PLUTO_TV("Pluto TV"),
     MOLOTOV("Molotov"),
+}
+
+enum class BrowseAction {
+    NEXT_PAGE,
+    PREVIOUS_PAGE,
+    MOST_VIEWED,
+    FIRST_ORDER,
+    CLOSE,
 }
 
 enum class MediaAction {

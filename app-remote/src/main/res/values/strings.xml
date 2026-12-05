@@ -100,6 +100,10 @@
     <string name="command_sleep_timer">Minuteur de %1$d min</string>
     <string name="command_show_message">Message « %1$s »</string>
     <string name="command_announce">Annonce « %1$s »</string>
+    <string name="command_find_videos">Vidéos : %1$s</string>
+    <string name="command_find_channel">Chaîne : %1$s</string>
+    <string name="command_pick_video">Vidéo n° %1$d</string>
+    <string name="command_browse_videos">Liste de vidéos</string>
     <string name="command_recite">Récitation de la sourate %1$d</string>
     <string name="command_remind">Rappel à %1$s : %2$s</string>
     <string name="command_remind_daily">Rappel chaque jour à %1$s : %2$s</string>
@@ -113,6 +117,8 @@
     <string name="tell_iftar">Heure de l’iftar</string>
     <string name="tell_suhoor">Fin du suhour</string>
     <string name="tell_ramadan">Ramadan</string>
+    <string name="tell_weather">Météo</string>
+    <string name="tell_weather_tomorrow">Météo de demain</string>
     <string name="settings_simple">Télécommande simplifiée</string>
     <string name="settings_simple_hint">Six gros boutons et un gros micro, pour toute la famille.</string>
     <string name="big_pause">Pause</string>

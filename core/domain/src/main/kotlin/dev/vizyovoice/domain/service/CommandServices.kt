@@ -18,11 +18,13 @@ import dev.vizyovoice.domain.port.outbound.StoragePort
 class AvailableActionsProvider(
     private val launcher: AppLauncherPort,
     private val storage: StoragePort,
+    private val grid: VideoGridState = VideoGridState.NONE,
 ) {
     suspend fun current(): AvailableActions =
         AvailableActions(
             installedApps = safely(emptySet()) { launcher.installedApps() },
             macroNames = safely(emptyList()) { storage.macros() }.map { it.name }.toSet(),
+            gridVideos = safely(0) { grid.visibleVideos() },
         )
 }
 

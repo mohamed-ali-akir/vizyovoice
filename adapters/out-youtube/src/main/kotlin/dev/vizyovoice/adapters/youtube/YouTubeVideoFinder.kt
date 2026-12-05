@@ -56,6 +56,32 @@ class YouTubeVideoFinder(
             null
         }
 
+    override suspend fun list(
+        query: String,
+        fromChannel: Boolean,
+    ): List<FoundVideo> =
+        try {
+            withTimeout(timeoutMillis) {
+                if (fromChannel) channelUploads(query).ifEmpty { allResults(query) } else allResults(query)
+            }
+        } catch (_: TimeoutCancellationException) {
+            emptyList()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught") _: Exception,
+        ) {
+            emptyList()
+        }
+
+    private suspend fun allResults(query: String): List<FoundVideo> = search(query)?.let(YouTubePages::videos).orEmpty()
+
+    private suspend fun channelUploads(channelName: String): List<FoundVideo> {
+        val channelId = search(channelName, CHANNELS_ONLY)?.let(YouTubePages::firstChannelId) ?: return emptyList()
+        val feed = client.get("$BASE/feeds/videos.xml") { parameter("channel_id", channelId) }.textOrNull()
+        return feed?.let(YouTubePages::uploads).orEmpty()
+    }
+
     private suspend fun firstResult(query: String): FoundVideo? = search(query)?.let(YouTubePages::firstVideo)
 
     private suspend fun latestOf(channelName: String): FoundVideo? {

@@ -9,4 +9,6 @@ internal object HubColors {
     val Ok = Color(0xFF86EFAC)
     val Warn = Color(0xFFFCD34D)
     val Error = Color(0xFFFCA5A5)
+    val Accent = Color(0xFFFFC857)
+    val Card = Color(0xFF2E2A6B)
 }

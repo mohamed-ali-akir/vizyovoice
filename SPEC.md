@@ -207,7 +207,7 @@ Ratio = (impact + qualité de vie + waouh) ÷ effort, avec l'effort noté très 
 - Livrable : « montre la chaîne de… », « cherche… », grille numérotée, « mets la 5 », « trie par popularité », « page suivante » ; écran d'accueil : heure, dates grégorienne et hégirienne, prochaine prière, météo Open-Meteo, verset du jour.
 - Dépend de : J11
 - Effort conseillé : medium
-- [ ] Fait
+- [x] Fait (code, tests et captures `docs/screenshots/projector-grid.png`, `projector-home.png` ; ADR-022, ADR-023). Écarts : pas d'essai sur l'appareil (ADB fermé) ; en plus du prévu, « quel temps fait-il ? » / « il va pleuvoir demain ? » répondent à la voix avec la même météo ; la liste d'une recherche est lue sur la page de YouTube (24 vidéos au plus), celle d'une chaîne sur son flux RSS (15 dernières) ; la ville de la météo est fixée à Chalon.
 
 ### J16 — Questions au LLM et allègement (n°25, n°20)
 - Livrable : réponse courte en français aux questions hors commande, avec refus des faits changeants ; sauvegarde de l'état du projecteur (`docs/projector-state/`) ; désactivation réversible de YouTube TV et WPS Office.

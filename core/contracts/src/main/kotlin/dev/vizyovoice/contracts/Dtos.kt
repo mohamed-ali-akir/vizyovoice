@@ -60,7 +60,7 @@ object CommandListSerializer : KSerializer<List<CommandDto>> {
 enum class MediaActionDto { PLAY, PAUSE, SEEK_FWD, SEEK_BACK }
 
 @Serializable
-enum class InfoTopicDto { NEXT_PRAYER, PRAYER_TIME, PRAYER_TIMES, HIJRI_DATE, IFTAR, SUHOOR, RAMADAN }
+enum class InfoTopicDto { NEXT_PRAYER, PRAYER_TIME, PRAYER_TIMES, HIJRI_DATE, IFTAR, SUHOOR, RAMADAN, WEATHER, WEATHER_TOMORROW }
 
 @Serializable
 enum class PrayerDto { FAJR, SHURUQ, DHUHR, ASR, MAGHRIB, ISHA }
@@ -152,6 +152,26 @@ sealed interface CommandDto {
     data class Recite(
         val surah: Int,
         val fromAyah: Int = 1,
+    ) : CommandDto
+
+    @Serializable
+    @SerialName("find_videos")
+    data class FindVideos(
+        val query: String,
+        val fromChannel: Boolean = false,
+    ) : CommandDto
+
+    @Serializable
+    @SerialName("pick_video")
+    data class PickVideo(
+        val number: Int,
+    ) : CommandDto
+
+    /** [action]: NEXT_PAGE, PREVIOUS_PAGE, MOST_VIEWED, FIRST_ORDER or CLOSE. */
+    @Serializable
+    @SerialName("browse_videos")
+    data class BrowseVideos(
+        val action: String,
     ) : CommandDto
 
     @Serializable

@@ -83,7 +83,8 @@ class PrayerService(
     private val times: PrayerTimesPort,
     private val clock: Clock,
 ) : AssistantActions {
-    override suspend fun run(command: Command): Outcome<String>? = if (command is Command.Tell) answer(command) else null
+    override suspend fun run(command: Command): Outcome<String>? =
+        if (command is Command.Tell && command.topic !in WEATHER_TOPICS) answer(command) else null
 
     private suspend fun answer(command: Command.Tell): Outcome<String> {
         val now = now()
@@ -193,10 +194,13 @@ class PrayerService(
 
     private fun firstOfRamadan(year: Int): LocalDate = LocalDate.from(HijrahChronology.INSTANCE.date(year, RAMADAN_MONTH, 1))
 
-    private suspend fun hijriPhrase(date: LocalDate): String {
+    private suspend fun hijriPhrase(date: LocalDate): String = "Nous sommes le ${longDate(date)}, ${hijriLabel(date)}"
+
+    /** "24 Joumada al-akhira 1448", adjusted like the mosque's. */
+    suspend fun hijriLabel(date: LocalDate): String {
         val hijri = hijri(date)
         val month = HIJRI_MONTHS[hijri.get(ChronoField.MONTH_OF_YEAR) - 1]
-        return "Nous sommes le ${longDate(date)}, ${hijri.get(ChronoField.DAY_OF_MONTH)} $month ${hijri.get(ChronoField.YEAR)}"
+        return "${hijri.get(ChronoField.DAY_OF_MONTH)} $month ${hijri.get(ChronoField.YEAR)}"
     }
 
     private companion object {
@@ -218,6 +222,9 @@ class PrayerService(
             )
     }
 }
+
+/** Answered by [WeatherService], not from the timetable. */
+private val WEATHER_TOPICS = setOf(InfoTopic.WEATHER, InfoTopic.WEATHER_TOMORROW)
 
 private val DAYS = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 private val MONTHS =

@@ -17,6 +17,10 @@ class RulesInterpreter : InterpreterPort {
     private val rules: List<ClauseRule> =
         listOf(
             KnownMacroRule,
+            // Only while a video grid is on screen, so that "la 5" or "suivante" mean nothing else then.
+            PickVideoRule,
+            BrowseVideosRule,
+            FindChannelRule,
             DisableDebuggingRule,
             MuteRule,
             SetVolumeRule,
@@ -32,6 +36,8 @@ class RulesInterpreter : InterpreterPort {
             RemindRule,
             AnnounceRule,
             ShowMessageRule,
+            // After the reminders and messages: "annonce qu'il va pleuvoir" is an announcement.
+            WeatherRule,
             ModeRule,
         )
 

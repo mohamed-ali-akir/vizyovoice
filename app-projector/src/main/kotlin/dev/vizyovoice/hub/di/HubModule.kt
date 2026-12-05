@@ -8,6 +8,7 @@ import dev.vizyovoice.adapters.android.AndroidMedia
 import dev.vizyovoice.adapters.android.AndroidOverlay
 import dev.vizyovoice.adapters.android.AndroidRecitation
 import dev.vizyovoice.adapters.android.AndroidScreen
+import dev.vizyovoice.adapters.android.AndroidVideoGrid
 import dev.vizyovoice.adapters.android.AndroidVolume
 import dev.vizyovoice.adapters.android.AndroidWavPlayer
 import dev.vizyovoice.adapters.http.HouseholdServices
@@ -22,11 +23,13 @@ import dev.vizyovoice.adapters.rules.RulesInterpreter
 import dev.vizyovoice.adapters.storage.DataStoreStorage
 import dev.vizyovoice.adapters.storage.SettingsStore
 import dev.vizyovoice.adapters.voice.PiperSpeech
+import dev.vizyovoice.adapters.weather.OpenMeteoWeather
 import dev.vizyovoice.adapters.youtube.YouTubeVideoFinder
 import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.port.inbound.ExecuteCommand
 import dev.vizyovoice.domain.port.inbound.GetStatus
 import dev.vizyovoice.domain.port.inbound.HandleUtterance
+import dev.vizyovoice.domain.port.inbound.HomeBoard
 import dev.vizyovoice.domain.port.inbound.ManageMacros
 import dev.vizyovoice.domain.port.inbound.ManagePrayerAlerts
 import dev.vizyovoice.domain.port.inbound.ManageRoutines
@@ -48,7 +51,9 @@ import dev.vizyovoice.domain.port.outbound.SpeechPort
 import dev.vizyovoice.domain.port.outbound.StoragePort
 import dev.vizyovoice.domain.port.outbound.TimerPort
 import dev.vizyovoice.domain.port.outbound.VideoFinderPort
+import dev.vizyovoice.domain.port.outbound.VideoGridPort
 import dev.vizyovoice.domain.port.outbound.VolumePort
+import dev.vizyovoice.domain.port.outbound.WeatherPort
 import dev.vizyovoice.domain.service.AssistantActions
 import dev.vizyovoice.domain.service.AvailableActionsProvider
 import dev.vizyovoice.domain.service.CommandExecutor
@@ -61,6 +66,7 @@ import dev.vizyovoice.domain.service.FallbackInterpreter
 import dev.vizyovoice.domain.service.FeedbackHub
 import dev.vizyovoice.domain.service.GetStatusService
 import dev.vizyovoice.domain.service.HandleUtteranceService
+import dev.vizyovoice.domain.service.HomeService
 import dev.vizyovoice.domain.service.ManageMacrosService
 import dev.vizyovoice.domain.service.ManageRoutinesService
 import dev.vizyovoice.domain.service.PairDeviceService
@@ -70,12 +76,16 @@ import dev.vizyovoice.domain.service.QuranService
 import dev.vizyovoice.domain.service.RoutineScheduler
 import dev.vizyovoice.domain.service.SecureSecretGenerator
 import dev.vizyovoice.domain.service.ShowOnScreenService
+import dev.vizyovoice.domain.service.VideoGridState
+import dev.vizyovoice.domain.service.VideoPickerService
+import dev.vizyovoice.domain.service.WeatherService
 import dev.vizyovoice.hub.service.MdnsAdvertiser
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.bind
@@ -114,6 +124,13 @@ fun hubModule(version: String) =
             AccessibilitySleepTimer(scope = get(), beforeLock = { media.send(MediaAction.PAUSE) })
         }
         single<VideoFinderPort> { YouTubeVideoFinder.create() }
+        // The remote's keys on the grid run as commands, resolved lazily: the executor itself needs the grid.
+        single<VideoGridPort> {
+            AndroidVideoGrid(
+                androidContext(),
+            ) { command -> get<CoroutineScope>().launch { get<ExecuteCommand>()(command) } }
+        }
+        singleOf(::VideoPickerService) { bind<VideoGridState>() }
         single<Clock> { SystemClock }
         single<SecretGenerator> { SecureSecretGenerator() }
         interpreters()
@@ -203,15 +220,20 @@ private fun Module.assistantServices() {
         DebugBridgeGuard(get(), get(), get()) { settings.settings.first().debugAutoOffMinutes }
     }
     singleOf(::PrayerService)
+    single<WeatherPort> { OpenMeteoWeather.create() }
+    singleOf(::WeatherService)
+    singleOf(::HomeService) { bind<HomeBoard>() }
     single { ManageRoutinesService(get(), get(), get()) } bind ManageRoutines::class
     singleOf(::RoutineScheduler)
     singleOf(::PrayerAlertService) { bind<ManagePrayerAlerts>() }
     single<AssistantActions> {
         AssistantActions.of(
             get<DebugBridgeGuard>(),
+            get<WeatherService>(),
             get<PrayerService>(),
             get<ManageRoutinesService>(),
             get<QuranService>(),
+            get<VideoPickerService>(),
             get<ShowOnScreenService>(),
         )
     }

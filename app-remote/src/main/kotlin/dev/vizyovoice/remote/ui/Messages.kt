@@ -129,6 +129,18 @@ private fun CommandDto.assistantText(): UiText =
             UiText.Res(topic.labelRes())
         }
 
+        is CommandDto.FindVideos -> {
+            UiText.Res(if (fromChannel) R.string.command_find_channel else R.string.command_find_videos, listOf(query))
+        }
+
+        is CommandDto.PickVideo -> {
+            UiText.Res(R.string.command_pick_video, listOf(number))
+        }
+
+        is CommandDto.BrowseVideos -> {
+            UiText.Res(R.string.command_browse_videos)
+        }
+
         is CommandDto.Recite -> {
             UiText.Res(R.string.command_recite, listOf(surah))
         }
@@ -169,6 +181,8 @@ fun InfoTopicDto.labelRes(): Int =
         InfoTopicDto.IFTAR -> R.string.tell_iftar
         InfoTopicDto.SUHOOR -> R.string.tell_suhoor
         InfoTopicDto.RAMADAN -> R.string.tell_ramadan
+        InfoTopicDto.WEATHER -> R.string.tell_weather
+        InfoTopicDto.WEATHER_TOMORROW -> R.string.tell_weather_tomorrow
     }
 
 @StringRes

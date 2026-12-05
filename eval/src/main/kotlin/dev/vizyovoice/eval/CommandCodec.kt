@@ -1,5 +1,6 @@
 package dev.vizyovoice.eval
 
+import dev.vizyovoice.domain.model.BrowseAction
 import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.InfoTopic
 import dev.vizyovoice.domain.model.KnownApp
@@ -38,6 +39,10 @@ object CommandCodec {
             "show_message" -> Command.ShowMessage(argument)
             "announce" -> Command.Announce(argument)
             "remind" -> parseRemind(argument)
+            "find_videos" -> Command.FindVideos(argument)
+            "find_channel" -> Command.FindVideos(argument, fromChannel = true)
+            "pick_video" -> Command.PickVideo(argument.toInt())
+            "browse_videos" -> Command.BrowseVideos(BrowseAction.valueOf(argument))
             "recite" -> argument.split(':').map(String::toInt).let { Command.Recite(it[0], it.getOrElse(1) { 1 }) }
             "run_macro" -> Command.RunMacro(argument)
             "seek_to" -> Command.SeekTo(argument.toInt())
@@ -60,6 +65,9 @@ object CommandCodec {
             is Command.ShowMessage -> "show_message:${command.text}"
             is Command.Announce -> "announce:${command.text}"
             is Command.Remind -> formatRemind(command)
+            is Command.FindVideos -> "${if (command.fromChannel) "find_channel" else "find_videos"}:${command.query}"
+            is Command.PickVideo -> "pick_video:${command.number}"
+            is Command.BrowseVideos -> "browse_videos:${command.action.name}"
             is Command.Recite -> "recite:${command.surah}${if (command.fromAyah > 1) ":${command.fromAyah}" else ""}"
             is Command.RunMacro -> "run_macro:${command.name}"
             is Command.SeekTo -> "seek_to:${command.seconds}"

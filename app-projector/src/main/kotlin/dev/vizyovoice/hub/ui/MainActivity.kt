@@ -13,6 +13,7 @@ import androidx.tv.material3.darkColorScheme
 import dev.vizyovoice.adapters.ollama.OllamaInterpreter
 import dev.vizyovoice.adapters.storage.SettingsStore
 import dev.vizyovoice.domain.port.inbound.GetStatus
+import dev.vizyovoice.domain.port.inbound.HomeBoard
 import dev.vizyovoice.domain.port.inbound.ObserveFeedback
 import dev.vizyovoice.domain.port.inbound.PairDevice
 import dev.vizyovoice.hub.service.HubService
@@ -24,6 +25,7 @@ internal enum class Screen { HOME, PAIRING, SETTINGS }
 class MainActivity : ComponentActivity() {
     private val status: GetStatus by inject()
     private val feedback: ObserveFeedback by inject()
+    private val board: HomeBoard by inject()
     private val pairing: PairDevice by inject()
     private val settings: SettingsStore by inject()
     private val ollama: OllamaInterpreter by inject()
@@ -36,7 +38,7 @@ class MainActivity : ComponentActivity() {
                 var screen by remember { mutableStateOf(Screen.HOME) }
                 when (screen) {
                     Screen.HOME -> {
-                        HomeScreen(status, feedback, Settings.canDrawOverlays(this), onNavigate = { screen = it })
+                        HomeScreen(status, feedback, board, Settings.canDrawOverlays(this), onNavigate = { screen = it })
                     }
 
                     Screen.PAIRING -> {

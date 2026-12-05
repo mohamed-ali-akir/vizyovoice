@@ -21,6 +21,8 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+    // Robolectric renders the home screen in unit tests (screenshot of the dashboard).
+    testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
 dependencies {
@@ -34,6 +36,7 @@ dependencies {
     implementation(project(":adapters:out-youtube"))
     implementation(project(":adapters:out-mawaqit"))
     implementation(project(":adapters:out-quran"))
+    implementation(project(":adapters:out-weather"))
     implementation(project(":adapters:out-voice"))
 
     implementation(libs.androidx.core.ktx)
@@ -48,4 +51,10 @@ dependencies {
 
     testImplementation(libs.koin.test)
     testImplementation(libs.ktor.client.core)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.junit4)
+    testRuntimeOnly(libs.junit.vintage.engine)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
