@@ -17,6 +17,7 @@ object Api {
     const val MACROS = "/v1/macros"
     const val EVENTS = "/v1/events"
     const val ROUTINES = "/v1/routines"
+    const val PRAYER_ALERTS = "/v1/prayer-alerts"
 
     /** `POST {"from", "text"}`: a message shown full screen and said aloud. */
     const val DISPLAY_MESSAGE = "/v1/display/message"

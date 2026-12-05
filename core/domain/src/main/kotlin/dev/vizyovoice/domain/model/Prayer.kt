@@ -20,6 +20,39 @@ enum class Prayer(
     }
 }
 
+/** What happens on the projector when a prayer time comes. */
+enum class AlertMode {
+    /** Nothing. */
+    OFF,
+
+    /** A small bubble, no sound, the video goes on (Fajr: the house is asleep). */
+    DISCREET,
+
+    /** The video pauses, the prayer's name fills the screen and is said aloud (no adhan, no music). */
+    FULL,
+}
+
+/** Alert mode for each prayer; a prayer missing from [modes] uses its default. */
+data class PrayerAlerts(
+    val modes: Map<Prayer, AlertMode> = emptyMap(),
+) {
+    fun mode(prayer: Prayer): AlertMode = modes[prayer] ?: DEFAULTS.getValue(prayer)
+
+    /** Every prayer with its mode, defaults included, in the day's order. */
+    fun all(): Map<Prayer, AlertMode> = Prayer.entries.associateWith(::mode)
+
+    companion object {
+        val DEFAULTS: Map<Prayer, AlertMode> =
+            Prayer.entries.associateWith {
+                when (it) {
+                    Prayer.FAJR -> AlertMode.DISCREET
+                    Prayer.SHURUQ -> AlertMode.OFF
+                    else -> AlertMode.FULL
+                }
+            }
+    }
+}
+
 /** One day of the mosque's timetable, in the mosque's time zone. */
 data class PrayerDay(
     val date: LocalDate,

@@ -1,8 +1,11 @@
 package dev.vizyovoice.domain.service
 
 import dev.vizyovoice.domain.error.DomainError
+import dev.vizyovoice.domain.error.Outcome
+import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.Feedback
 import dev.vizyovoice.domain.model.Limits
+import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.port.inbound.ShowOnScreen
 import dev.vizyovoice.domain.port.outbound.ScreenPort
 
@@ -13,7 +16,17 @@ import dev.vizyovoice.domain.port.outbound.ScreenPort
 class ShowOnScreenService(
     private val screen: ScreenPort,
     private val hub: FeedbackHub,
-) : ShowOnScreen {
+) : ShowOnScreen,
+    AssistantActions {
+    /**
+     * "reprends" (play) closes the full-screen window first, so the video does not restart hidden behind a prayer
+     * alert or a photo. Returns null: the play itself still goes to the video.
+     */
+    override suspend fun run(command: Command): Outcome<String>? {
+        if (command is Command.Media && command.action == MediaAction.PLAY) safely(Unit) { screen.dismiss() }
+        return null
+    }
+
     override suspend fun message(
         from: String,
         text: String,

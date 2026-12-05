@@ -4,6 +4,7 @@ import dev.vizyovoice.domain.port.inbound.ExecuteCommand
 import dev.vizyovoice.domain.port.inbound.GetStatus
 import dev.vizyovoice.domain.port.inbound.HandleUtterance
 import dev.vizyovoice.domain.port.inbound.ManageMacros
+import dev.vizyovoice.domain.port.inbound.ManagePrayerAlerts
 import dev.vizyovoice.domain.port.inbound.ManageRoutines
 import dev.vizyovoice.domain.port.inbound.ObserveFeedback
 import dev.vizyovoice.domain.port.inbound.PairDevice
@@ -19,9 +20,16 @@ class HttpDependencies(
     val observeFeedback: ObserveFeedback,
     /** When set, `POST /v1/pair` is exposed (public route: no bearer token yet). */
     val pairDevice: PairDevice? = null,
-    /** When set, `POST /v1/display/message` and `/v1/display/photo` are exposed. */
-    val showOnScreen: ShowOnScreen? = null,
-    /** When set, `/v1/routines` (list, save, delete) is exposed. */
-    val manageRoutines: ManageRoutines? = null,
+    val household: HouseholdServices = HouseholdServices(),
     val extraPublicRoutes: Route.() -> Unit = {},
+)
+
+/** Family features, each route exposed only when its use case is set. */
+class HouseholdServices(
+    /** `POST /v1/display/message` and `/v1/display/photo`. */
+    val showOnScreen: ShowOnScreen? = null,
+    /** `/v1/routines` (list, save, delete). */
+    val manageRoutines: ManageRoutines? = null,
+    /** `/v1/prayer-alerts` (read, save). */
+    val managePrayerAlerts: ManagePrayerAlerts? = null,
 )

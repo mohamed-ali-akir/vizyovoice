@@ -148,6 +148,13 @@ sealed interface CommandDto {
     ) : CommandDto
 
     @Serializable
+    @SerialName("recite")
+    data class Recite(
+        val surah: Int,
+        val fromAyah: Int = 1,
+    ) : CommandDto
+
+    @Serializable
     @SerialName("run_macro")
     data class RunMacro(
         val name: String,
@@ -258,4 +265,13 @@ data class RoutineDto(
 data class ErrorDto(
     val code: String,
     val message: String,
+)
+
+/**
+ * Alert at each prayer time: prayer ("FAJR", "SHURUQ", "DHUHR", "ASR", "MAGHRIB", "ISHA") to mode ("OFF", "DISCREET",
+ * "FULL"). The hub always answers with every prayer; a phone may send only the ones it changes.
+ */
+@Serializable
+data class PrayerAlertsDto(
+    val modes: Map<String, String>,
 )

@@ -7,6 +7,7 @@ import dev.vizyovoice.domain.model.HubStatus
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.PairingChallenge
 import dev.vizyovoice.domain.model.PairingState
+import dev.vizyovoice.domain.model.PrayerAlerts
 import dev.vizyovoice.domain.model.Routine
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -53,6 +54,14 @@ interface ManageRoutines {
     suspend fun save(routine: Routine): Outcome<Routine>
 
     suspend fun delete(name: String): Outcome<Unit>
+}
+
+/** Per-prayer alert settings, from the phone. */
+interface ManagePrayerAlerts {
+    suspend fun alerts(): PrayerAlerts
+
+    /** Changes the prayers in [changes] only, the others keep their mode; returns every prayer's mode. */
+    suspend fun save(changes: PrayerAlerts): Outcome<PrayerAlerts>
 }
 
 /** A phone sends a message or a photo to the big screen ("Envoyer sur l'écran"). */

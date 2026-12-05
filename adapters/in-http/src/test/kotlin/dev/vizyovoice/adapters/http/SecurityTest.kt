@@ -52,6 +52,12 @@ private class MemoryStorage : StoragePort {
 
     override suspend fun deleteRoutine(name: String) = false
 
+    override suspend fun prayerAlerts() =
+        dev.vizyovoice.domain.model
+            .PrayerAlerts()
+
+    override suspend fun savePrayerAlerts(alerts: dev.vizyovoice.domain.model.PrayerAlerts) = Unit
+
     override suspend fun pairedDevices(): List<PairedDevice> = devices.toList()
 
     override suspend fun savePairedDevice(device: PairedDevice) {
@@ -83,7 +89,7 @@ class SecurityTest {
                     deps.getStatus,
                     deps.observeFeedback,
                     pairing,
-                    deps.showOnScreen,
+                    deps.household,
                 ),
                 security,
             )

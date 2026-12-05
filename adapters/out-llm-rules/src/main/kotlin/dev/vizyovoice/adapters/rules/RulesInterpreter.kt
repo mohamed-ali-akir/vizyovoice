@@ -24,6 +24,7 @@ class RulesInterpreter : InterpreterPort {
             MediaRule,
             SleepTimerRule,
             SeekToRule,
+            ReciteRule,
             PlayVideoRule,
             LaunchAppRule,
             SearchRule,

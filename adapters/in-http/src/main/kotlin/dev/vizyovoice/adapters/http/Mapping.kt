@@ -6,10 +6,12 @@ import dev.vizyovoice.contracts.FeedbackDto
 import dev.vizyovoice.contracts.InfoTopicDto
 import dev.vizyovoice.contracts.MacroDto
 import dev.vizyovoice.contracts.MediaActionDto
+import dev.vizyovoice.contracts.PrayerAlertsDto
 import dev.vizyovoice.contracts.PrayerDto
 import dev.vizyovoice.contracts.RoutineDto
 import dev.vizyovoice.contracts.StatusDto
 import dev.vizyovoice.domain.error.DomainError
+import dev.vizyovoice.domain.model.AlertMode
 import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.Feedback
 import dev.vizyovoice.domain.model.HubStatus
@@ -18,6 +20,7 @@ import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.model.Prayer
+import dev.vizyovoice.domain.model.PrayerAlerts
 import dev.vizyovoice.domain.model.Routine
 import io.ktor.server.plugins.BadRequestException
 import java.time.DayOfWeek
@@ -76,6 +79,7 @@ internal fun CommandDto.toDomain(): Command =
         is CommandDto.ShowMessage -> Command.ShowMessage(text)
         is CommandDto.Announce -> Command.Announce(text)
         is CommandDto.Remind -> Command.Remind(minuteOfDay, text, daily)
+        is CommandDto.Recite -> Command.Recite(surah, fromAyah)
         is CommandDto.RunMacro -> Command.RunMacro(name)
         is CommandDto.SeekTo -> Command.SeekTo(seconds)
         is CommandDto.SeekBy -> Command.SeekBy(seconds)
@@ -97,6 +101,7 @@ internal fun Command.toDto(): CommandDto =
         is Command.ShowMessage -> CommandDto.ShowMessage(text)
         is Command.Announce -> CommandDto.Announce(text)
         is Command.Remind -> CommandDto.Remind(minuteOfDay, text, daily)
+        is Command.Recite -> CommandDto.Recite(surah, fromAyah)
         is Command.RunMacro -> CommandDto.RunMacro(name)
         is Command.SeekTo -> CommandDto.SeekTo(seconds)
         is Command.SeekBy -> CommandDto.SeekBy(seconds)
@@ -137,4 +142,15 @@ internal fun RoutineDto.toDomain(): Routine =
         days = days.map { day -> DayOfWeek.entries.firstOrNull { it.name == day } ?: throw BadRequestException("unknown day") }.toSet(),
         once = once,
         date = date?.let { runCatching { LocalDate.parse(it) }.getOrNull() ?: throw BadRequestException("bad date") },
+    )
+
+internal fun PrayerAlerts.toDto(): PrayerAlertsDto = PrayerAlertsDto(all().entries.associate { (prayer, mode) -> prayer.name to mode.name })
+
+/** An unknown prayer or mode is a client error (400), never silently dropped. */
+internal fun PrayerAlertsDto.toDomain(): PrayerAlerts =
+    PrayerAlerts(
+        modes.entries.associate { (prayer, mode) ->
+            val key = Prayer.entries.firstOrNull { it.name == prayer } ?: throw BadRequestException("unknown prayer")
+            key to (AlertMode.entries.firstOrNull { it.name == mode } ?: throw BadRequestException("unknown alert mode"))
+        },
     )

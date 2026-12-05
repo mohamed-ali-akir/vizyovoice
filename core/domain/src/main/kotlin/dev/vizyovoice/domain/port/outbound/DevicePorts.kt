@@ -93,6 +93,15 @@ interface ScreenPort {
         text: String,
     ): Boolean
 
+    /** Closes what is on screen, if anything ("reprends" after a prayer alert). */
+    suspend fun dismiss()
+
+    /** A prayer's name full screen ([title]), with [detail] under it; closed by any key of the remote. */
+    suspend fun showPrayer(
+        title: String,
+        detail: String,
+    ): Boolean
+
     /** [image] is a JPEG, PNG or WebP already checked by the domain. */
     suspend fun showPhoto(
         from: String,

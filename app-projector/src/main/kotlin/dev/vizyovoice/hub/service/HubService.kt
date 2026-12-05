@@ -17,6 +17,7 @@ import dev.vizyovoice.adapters.mawaqit.MawaqitPrayerTimes
 import dev.vizyovoice.adapters.ollama.OllamaInterpreter
 import dev.vizyovoice.contracts.Api
 import dev.vizyovoice.domain.service.DebugBridgeGuard
+import dev.vizyovoice.domain.service.PrayerAlertService
 import dev.vizyovoice.domain.service.RoutineScheduler
 import dev.vizyovoice.hub.R
 import dev.vizyovoice.hub.ui.LocalAddress
@@ -29,6 +30,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
+import java.time.Instant
 import java.time.LocalDateTime
 
 /** Foreground service hosting the local HTTP server; survives the UI and restarts after boot. */
@@ -40,6 +42,7 @@ class HubService : Service() {
     private val debugGuard: DebugBridgeGuard by inject()
     private val prayerTimes: MawaqitPrayerTimes by inject()
     private val routines: RoutineScheduler by inject()
+    private val prayerAlerts: PrayerAlertService by inject()
 
     private var startJob: Job? = null
     private var tickJob: Job? = null
@@ -66,12 +69,15 @@ class HubService : Service() {
         tickJob = scope.launch { tickEveryMinute() }
     }
 
-    /** Periodic duties: network ADB watch, routines and reminders. */
+    /** Periodic duties: network ADB watch, prayer alerts, routines and reminders. */
     private suspend fun tickEveryMinute() {
         while (currentCoroutineContext().isActive) {
             runCatching { debugGuard.check() }
                 .onSuccess { Log.d(TAG, "ADB guard: $it") }
                 .onFailure { Log.w(TAG, "ADB guard failed", it) }
+            runCatching { prayerAlerts.tick(Instant.now()) }
+                .onSuccess { if (it.isNotEmpty()) Log.i(TAG, "Prayer alert: $it") }
+                .onFailure { Log.w(TAG, "Prayer alert failed", it) }
             // Names only: a reminder's text may be private, it is never logged.
             runCatching { routines.tick(LocalDateTime.now()) }
                 .onSuccess { if (it.isNotEmpty()) Log.i(TAG, "Routines run: ${it.size}") }

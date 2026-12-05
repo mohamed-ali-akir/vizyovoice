@@ -150,6 +150,18 @@ class FakeScreen(
         return works
     }
 
+    override suspend fun dismiss() {
+        shown += "dismiss"
+    }
+
+    override suspend fun showPrayer(
+        title: String,
+        detail: String,
+    ): Boolean {
+        shown += "prayer $title: $detail"
+        return works
+    }
+
     override suspend fun showPhoto(
         from: String,
         caption: String?,
@@ -187,6 +199,17 @@ class InMemoryStorage : StoragePort {
     }
 
     override suspend fun deleteRoutine(name: String): Boolean = routineMap.remove(name) != null
+
+    var alerts =
+        dev.vizyovoice.domain.model
+            .PrayerAlerts()
+
+    override suspend fun prayerAlerts(): dev.vizyovoice.domain.model.PrayerAlerts = alerts
+
+    override suspend fun savePrayerAlerts(alerts: dev.vizyovoice.domain.model.PrayerAlerts) {
+        check(!failWrites) { "disk full" }
+        this.alerts = alerts
+    }
 
     override suspend fun pairedDevices(): List<PairedDevice> {
         if (failReads > 0) {
@@ -235,3 +258,18 @@ class FakeInterpreter(
 }
 
 val allApps = AvailableActions(KnownApp.entries.toSet(), setOf("mode film"))
+
+class FakeRecitation : dev.vizyovoice.domain.port.outbound.RecitationPort {
+    var playing: Pair<Int, Int>? = null
+    var ok = true
+
+    override suspend fun recite(
+        surah: dev.vizyovoice.domain.model.Surah,
+        fromAyah: Int,
+    ): Boolean {
+        if (ok) playing = surah.number to fromAyah
+        return ok
+    }
+
+    override suspend fun stop(): Boolean = (playing != null).also { playing = null }
+}

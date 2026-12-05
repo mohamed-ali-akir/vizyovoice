@@ -100,6 +100,7 @@
     <string name="command_sleep_timer">Minuteur de %1$d min</string>
     <string name="command_show_message">Message « %1$s »</string>
     <string name="command_announce">Annonce « %1$s »</string>
+    <string name="command_recite">Récitation de la sourate %1$d</string>
     <string name="command_remind">Rappel à %1$s : %2$s</string>
     <string name="command_remind_daily">Rappel chaque jour à %1$s : %2$s</string>
     <string name="command_run_macro">Macro « %1$s »</string>
@@ -165,6 +166,17 @@
 
     <!-- Routines -->
     <string name="routines_title">Routines et rappels</string>
+    <string name="alerts_title">Heure de la prière</string>
+    <string name="alerts_hint">Complet : la vidéo se met en pause, le nom de la prière s\'affiche et est annoncé (voix seule). Dites « reprends » pour relancer.</string>
+    <string name="alert_off">Rien</string>
+    <string name="alert_discreet">Discret</string>
+    <string name="alert_full">Complet</string>
+    <string name="prayer_fajr">Fajr</string>
+    <string name="prayer_shuruq">Lever du soleil</string>
+    <string name="prayer_dhuhr">Dohr</string>
+    <string name="prayer_asr">Asr</string>
+    <string name="prayer_maghrib">Maghrib</string>
+    <string name="prayer_isha">Icha</string>
     <string name="routines_new">Programmer</string>
     <string name="routines_empty">Aucune routine. Programmez une macro ou un rappel, ou dites « rappelle-moi à 18 h de… ».</string>
     <string name="routines_delete">Supprimer la routine</string>

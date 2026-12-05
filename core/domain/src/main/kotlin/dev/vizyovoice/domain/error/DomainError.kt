@@ -110,6 +110,21 @@ sealed class DomainError(
     data object DirectCommandOnly :
         DomainError("Cette action se lance seulement depuis l'appli du téléphone, pas à la voix ni dans une macro.")
 
+    data class SurahInvalid(
+        val number: Int,
+    ) : DomainError("La sourate $number n'existe pas (1 à 114).")
+
+    data class AyahInvalid(
+        val number: Int,
+        val count: Int,
+    ) : DomainError("Cette sourate n'a que $count versets (verset $number demandé).")
+
+    data object RecitationUnavailable :
+        DomainError("Le projecteur n'a pas pu lancer la récitation (affichage ou son refusé).")
+
+    data object QuranUnavailable :
+        DomainError("Le Coran n'a pas pu être chargé : vérifiez la connexion Internet du projecteur.")
+
     data object PrayerTimesUnavailable :
         DomainError("Horaires de prière indisponibles : la page Mawaqit de la mosquée n'a pas encore pu être lue.")
 

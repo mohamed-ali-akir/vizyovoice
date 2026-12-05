@@ -7,8 +7,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.vizyovoice.domain.model.AlertMode
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.PairedDevice
+import dev.vizyovoice.domain.model.Prayer
+import dev.vizyovoice.domain.model.PrayerAlerts
 import dev.vizyovoice.domain.model.Routine
 import dev.vizyovoice.domain.port.outbound.StoragePort
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +21,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.File
 
@@ -60,6 +65,27 @@ class DataStoreStorage internal constructor(
         update(DEVICES, deviceList) { it + device.toStored() }
     }
 
+    /** Stored as prayer name -> mode; an unknown name or mode (older or newer app) is skipped, its default applies. */
+    override suspend fun prayerAlerts(): PrayerAlerts {
+        val stored =
+            store.data
+                .first()[ALERTS]
+                ?.let { decode(alertMap, it) }
+                .orEmpty()
+        return PrayerAlerts(
+            stored
+                .mapNotNull { (prayer, mode) ->
+                    val key = Prayer.entries.firstOrNull { it.name == prayer }
+                    val value = AlertMode.entries.firstOrNull { it.name == mode }
+                    if (key == null || value == null) null else key to value
+                }.toMap(),
+        )
+    }
+
+    override suspend fun savePrayerAlerts(alerts: PrayerAlerts) {
+        store.edit { it[ALERTS] = json.encodeToString(alertMap, alerts.modes.entries.associate { (k, v) -> k.name to v.name }) }
+    }
+
     override val settings: Flow<HubSettings> =
         store.data
             .map { prefs -> prefs[SETTINGS]?.let { decode(HubSettings.serializer(), it) } ?: HubSettings() }
@@ -99,6 +125,8 @@ class DataStoreStorage internal constructor(
         private val MACROS = stringPreferencesKey("macros")
         private val DEVICES = stringPreferencesKey("paired_devices")
         private val ROUTINES = stringPreferencesKey("routines")
+        private val ALERTS = stringPreferencesKey("prayer_alerts")
+        private val alertMap = MapSerializer(String.serializer(), String.serializer())
         private val SETTINGS = stringPreferencesKey("settings")
         private val macroList = ListSerializer(StoredMacro.serializer())
         private val deviceList = ListSerializer(StoredDevice.serializer())

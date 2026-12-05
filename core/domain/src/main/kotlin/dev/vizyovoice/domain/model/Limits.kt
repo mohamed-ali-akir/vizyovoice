@@ -19,6 +19,8 @@ object Limits {
     const val KB = 1024
     const val MB = 1024 * KB
     const val MAX_PHOTO_BYTES = 3 * MB
+
+    const val SURAH_COUNT = 114
     const val MAX_QUERY_LENGTH = 100
     const val MAX_COMMANDS_PER_UTTERANCE = 5
     const val MAX_UTTERANCE_LENGTH = 300

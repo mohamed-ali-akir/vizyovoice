@@ -135,6 +135,12 @@ class CommandValidator {
                     .takeUnless { command.delta != 0 && command.delta in -Limits.MAX_VOLUME_DELTA..Limits.MAX_VOLUME_DELTA }
             }
 
+            is Command.Recite -> {
+                DomainError
+                    .SurahInvalid(command.surah)
+                    .takeUnless { command.surah in 1..Limits.SURAH_COUNT && command.fromAyah >= 1 }
+            }
+
             is Command.SleepTimer -> {
                 DomainError.SleepTimerOutOfRange(command.minutes).takeUnless { command.minutes in Limits.SLEEP_MINUTES }
             }

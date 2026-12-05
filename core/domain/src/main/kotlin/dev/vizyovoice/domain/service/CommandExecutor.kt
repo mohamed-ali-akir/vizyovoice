@@ -125,7 +125,7 @@ class CommandExecutor(
                 runMacro(command, available)
             }
 
-            is Command.DisableDebugging, is Command.OpenDebugging, is Command.Tell, is Command.Remind -> {
+            is Command.DisableDebugging, is Command.OpenDebugging, is Command.Tell, is Command.Remind, is Command.Recite -> {
                 delegate(command)
             }
         }
@@ -138,8 +138,23 @@ class CommandExecutor(
             null -> Step.Failed(DomainError.ExecutionFailed(command.describe()))
         }
 
-    /** "avance" / "recule" without a duration: a fixed step through the player, the media key only as a last resort. */
+    /**
+     * Play and pause go to the assistant services first: "pause" during a recitation ends the recitation, "reprends"
+     * closes a full-screen window. Null when none of them answered: the media key then goes to the video.
+     */
+    private suspend fun assistantFirst(command: Command.Media): Step? =
+        if (command.action != MediaAction.PAUSE && command.action != MediaAction.PLAY) {
+            null
+        } else {
+            (safely<Outcome<String>?>(null) { assistant.run(command) } as? Outcome.Success)?.let { Step.Done(it.value) }
+        }
+
+    /**
+     * "avance" / "recule" without a duration: a fixed step through the player, the media key only as a last resort.
+     * "pause" during a recitation ends the recitation instead.
+     */
     private suspend fun media(command: Command.Media): Step {
+        assistantFirst(command)?.let { return it }
         val step =
             when (command.action) {
                 MediaAction.SEEK_FWD -> Limits.DEFAULT_SEEK_SECONDS
@@ -268,6 +283,7 @@ internal fun Command.describe(): String =
         is Command.OpenDebugging -> "ouverture du débogage ADB"
         is Command.Tell -> "réponse"
         is Command.Remind -> "rappel"
+        is Command.Recite -> "récitation"
     }
 
 private const val SECONDS_PER_MINUTE = 60

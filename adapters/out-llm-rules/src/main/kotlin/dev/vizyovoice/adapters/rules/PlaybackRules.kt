@@ -6,7 +6,8 @@ import dev.vizyovoice.domain.model.MediaAction
 
 /** "pause", "reprends", "avance", "reviens en arrière"… → media actions; "avance de 2 minutes" → a move by that duration. */
 internal object MediaRule : ClauseRule {
-    private const val TARGET = "(?: (?:la video|le film|la lecture|l episode|la musique))?(?: rapide(?:ment)?)?"
+    private const val TARGET =
+        "(?: (?:la video|le film|la lecture|l episode|la musique|la recitation|le coran|la sourate))?(?: rapide(?:ment)?)?"
     private const val AMOUNT = "(?: (?:de |d )?(?<amount>.+))?"
 
     private val SOFTENERS = Regex("\\b(?:un petit peu|un peu)\\b")

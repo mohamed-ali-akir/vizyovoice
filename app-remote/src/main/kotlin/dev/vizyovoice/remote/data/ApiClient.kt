@@ -9,6 +9,7 @@ import dev.vizyovoice.contracts.FeedbackDto
 import dev.vizyovoice.contracts.MacroDto
 import dev.vizyovoice.contracts.PairRequest
 import dev.vizyovoice.contracts.PairResponse
+import dev.vizyovoice.contracts.PrayerAlertsDto
 import dev.vizyovoice.contracts.RoutineDto
 import dev.vizyovoice.contracts.StatusDto
 import dev.vizyovoice.contracts.UtteranceRequest
@@ -29,6 +30,7 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -78,6 +80,15 @@ interface ProjectorApi {
     suspend fun saveRoutine(routine: RoutineDto): ApiResult<RoutineDto>
 
     suspend fun deleteRoutine(name: String): ApiResult<Unit>
+
+    /** Alert mode of every prayer ("FAJR" to "DISCREET"…). */
+    suspend fun prayerAlerts(): ApiResult<PrayerAlertsDto>
+
+    /** Changes one prayer's alert; the answer holds every prayer. */
+    suspend fun savePrayerAlert(
+        prayer: String,
+        mode: String,
+    ): ApiResult<PrayerAlertsDto>
 
     /** A message shown full screen and said aloud. A 422 (refused) still carries a [FeedbackDto]. */
     suspend fun sendMessage(
@@ -198,12 +209,6 @@ class ApiClient(
                 }.feedbackOrFailure()
         }
 
-    private suspend fun HttpResponse.feedbackOrFailure(): ApiResult<FeedbackDto> =
-        when (status) {
-            HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity -> ApiResult.Success(body())
-            else -> ApiResult.Failure(failureOf(this))
-        }
-
     override suspend fun status(): ApiResult<StatusDto> =
         authorized { pairing ->
             val response = http.get(pairing.address.baseUrl + Api.STATUS) { bearerAuth(pairing.token) }
@@ -268,6 +273,26 @@ class ApiClient(
             if (response.status.value in SUCCESS_RANGE) ApiResult.Success(Unit) else ApiResult.Failure(failureOf(response))
         }
 
+    override suspend fun prayerAlerts(): ApiResult<PrayerAlertsDto> =
+        authorized { pairing ->
+            val response = http.get(pairing.address.baseUrl + Api.PRAYER_ALERTS) { bearerAuth(pairing.token) }
+            if (response.status == HttpStatusCode.OK) ApiResult.Success(response.body()) else ApiResult.Failure(failureOf(response))
+        }
+
+    override suspend fun savePrayerAlert(
+        prayer: String,
+        mode: String,
+    ): ApiResult<PrayerAlertsDto> =
+        authorized { pairing ->
+            val response =
+                http.put(pairing.address.baseUrl + Api.PRAYER_ALERTS) {
+                    bearerAuth(pairing.token)
+                    contentType(ContentType.Application.Json)
+                    setBody(PrayerAlertsDto(mapOf(prayer to mode)))
+                }
+            if (response.status == HttpStatusCode.OK) ApiResult.Success(response.body()) else ApiResult.Failure(failureOf(response))
+        }
+
     override fun events(): Flow<FeedbackDto> =
         channelFlow {
             val pairing = pairingProvider.current() ?: return@channelFlow
@@ -321,26 +346,6 @@ class ApiClient(
             ApiResult.Failure(ApiError.Unexpected(null))
         }
 
-    private suspend fun failureOf(response: HttpResponse): ApiError {
-        val message = errorBody(response)?.message
-        return when (response.status) {
-            HttpStatusCode.Unauthorized -> ApiError.Unauthorized
-            HttpStatusCode.Forbidden -> ApiError.Forbidden(message)
-            HttpStatusCode.NotFound -> ApiError.NotFound(message)
-            HttpStatusCode.UnprocessableEntity -> ApiError.Rejected(message)
-            HttpStatusCode.TooManyRequests -> ApiError.RateLimited
-            else -> ApiError.Unexpected(response.status.value)
-        }
-    }
-
-    /** Reads an [ErrorDto] whatever the content type; null when the body is not one. */
-    private suspend fun errorBody(response: HttpResponse): ErrorDto? =
-        try {
-            Api.clientJson.decodeFromString(ErrorDto.serializer(), response.bodyAsText())
-        } catch (_: SerializationException) {
-            null
-        }
-
     companion object {
         /** Short connection timeout: on a LAN, no answer in 4 s means the projector is off or unreachable. */
         const val CONNECT_TIMEOUT_MS = 4_000L
@@ -376,3 +381,30 @@ class ApiClient(
         }
     }
 }
+
+/** Stateless helpers, kept out of [ApiClient] so the class stays about its routes. */
+private suspend fun HttpResponse.feedbackOrFailure(): ApiResult<FeedbackDto> =
+    when (status) {
+        HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity -> ApiResult.Success(body())
+        else -> ApiResult.Failure(failureOf(this))
+    }
+
+private suspend fun failureOf(response: HttpResponse): ApiError {
+    val message = errorBody(response)?.message
+    return when (response.status) {
+        HttpStatusCode.Unauthorized -> ApiError.Unauthorized
+        HttpStatusCode.Forbidden -> ApiError.Forbidden(message)
+        HttpStatusCode.NotFound -> ApiError.NotFound(message)
+        HttpStatusCode.UnprocessableEntity -> ApiError.Rejected(message)
+        HttpStatusCode.TooManyRequests -> ApiError.RateLimited
+        else -> ApiError.Unexpected(response.status.value)
+    }
+}
+
+/** Reads an [ErrorDto] whatever the content type; null when the body is not one. */
+private suspend fun errorBody(response: HttpResponse): ErrorDto? =
+    try {
+        Api.clientJson.decodeFromString(ErrorDto.serializer(), response.bodyAsText())
+    } catch (_: SerializationException) {
+        null
+    }

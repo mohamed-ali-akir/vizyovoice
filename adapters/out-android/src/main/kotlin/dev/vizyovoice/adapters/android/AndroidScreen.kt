@@ -48,6 +48,17 @@ class AndroidScreen(
             )
         }
 
+    override suspend fun showPrayer(
+        title: String,
+        detail: String,
+    ): Boolean =
+        present {
+            column(
+                label(title, PRAYER_SP, ACCENT),
+                label(detail, HEADER_SP, Color.WHITE),
+            )
+        }
+
     override suspend fun showPhoto(
         from: String,
         caption: String?,
@@ -88,6 +99,8 @@ class AndroidScreen(
             }
         }.getOrNull()
     }
+
+    override suspend fun dismiss() = withContext(Dispatchers.Main) { remove() }
 
     private suspend fun present(content: () -> View): Boolean =
         withContext(Dispatchers.Main) {
@@ -172,6 +185,7 @@ class AndroidScreen(
         const val MIN_SIDE = 1280
         const val HEADER_SP = 34f
         const val MESSAGE_SP = 56f
+        const val PRAYER_SP = 96f
         const val CAPTION_SP = 30f
         const val PADDING = 64
         const val ACCENT = 0xFFFFC857.toInt()

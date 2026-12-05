@@ -93,6 +93,21 @@ class FakeUseCases {
                 if (routines.remove(name) != null) Outcome.Success(Unit) else Outcome.Failure(DomainError.UnknownRoutine(name))
         }
 
+    var prayerAlerts =
+        dev.vizyovoice.domain.model
+            .PrayerAlerts()
+
+    val managePrayerAlerts =
+        object : dev.vizyovoice.domain.port.inbound.ManagePrayerAlerts {
+            override suspend fun alerts() = prayerAlerts
+
+            override suspend fun save(changes: dev.vizyovoice.domain.model.PrayerAlerts) =
+                dev.vizyovoice.domain.model
+                    .PrayerAlerts(prayerAlerts.modes + changes.modes)
+                    .also { prayerAlerts = it }
+                    .let { Outcome.Success(it) }
+        }
+
     fun dependencies() =
         HttpDependencies(
             handleUtterance = { text ->
@@ -119,8 +134,7 @@ class FakeUseCases {
             manageMacros = manageMacros,
             getStatus = { HubStatus("0.1.0", 42, setOf(KnownApp.NETFLIX, KnownApp.YOUTUBE), aiOnline = true) },
             observeFeedback = observe,
-            showOnScreen = showOnScreen,
-            manageRoutines = manageRoutines,
+            household = HouseholdServices(showOnScreen, manageRoutines, managePrayerAlerts),
         )
 }
 

@@ -101,6 +101,26 @@ class RoutinesViewModelTest {
         }
 
     @Test
+    fun `prayer alerts are loaded with the routines and changed one prayer at a time`() =
+        runTest {
+            viewModel.refresh()
+            viewModel.state.value.alerts["FAJR"] shouldBe "DISCREET"
+            viewModel.setAlert("FAJR", "OFF")
+            api.alerts["FAJR"] shouldBe "OFF"
+            viewModel.state.value.alerts["FAJR"] shouldBe "OFF"
+            viewModel.state.value.alerts["ASR"] shouldBe "FULL"
+
+            api.alertsError = ApiError.Unauthorized
+            viewModel.setAlert("ASR", "OFF")
+            unauthorized shouldBe 1
+            // An older projector without the route: the card is hidden, the routines still show.
+            api.alertsError = ApiError.NotFound(null)
+            viewModel.refresh()
+            viewModel.state.value.alerts shouldBe emptyMap()
+            viewModel.state.value.error shouldBe null
+        }
+
+    @Test
     fun `delete removes it, an expired pairing goes back to pairing`() =
         runTest {
             api.routinesResult = ApiResult.Success(listOf(reminder))

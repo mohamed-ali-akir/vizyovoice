@@ -201,7 +201,7 @@ Ratio = (impact + qualité de vie + waouh) ÷ effort, avec l'effort noté très 
 - Livrable : à l'heure de chaque prière, pause de la vidéo, nom de la prière en plein écran, annonce parlée (sans aucun son musical), reprise à la voix ; réglage par prière, Fajr discret ; « récite la sourate Yassine » : audio verset par verset, texte arabe et traduction Hamidullah.
 - Dépend de : J11, J13
 - Effort conseillé : medium
-- [ ] Fait
+- [x] Fait (code et tests ; capture `docs/screenshots/routines.png` pour les réglages). Écarts : pas d'essai sur l'appareil (ADB fermé) ; pas d'adhan, par choix (voix seule) ; récitation d'Alafasy seulement, audio en flux depuis Internet ; la récitation se demande par les règles hors ligne (Ollama ne la produit pas).
 
 ### J15 — Sélecteur de vidéos et écran d'accueil (n°7, n°13)
 - Livrable : « montre la chaîne de… », « cherche… », grille numérotée, « mets la 5 », « trie par popularité », « page suivante » ; écran d'accueil : heure, dates grégorienne et hégirienne, prochaine prière, météo Open-Meteo, verset du jour.

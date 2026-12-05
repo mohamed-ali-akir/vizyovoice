@@ -8,12 +8,14 @@ import dev.vizyovoice.contracts.FeedbackDto
 import dev.vizyovoice.contracts.MacroDto
 import dev.vizyovoice.contracts.PairRequest
 import dev.vizyovoice.contracts.PairResponse
+import dev.vizyovoice.contracts.PrayerAlertsDto
 import dev.vizyovoice.contracts.RoutineDto
 import dev.vizyovoice.contracts.UtteranceRequest
 import dev.vizyovoice.domain.error.DomainError
 import dev.vizyovoice.domain.error.Outcome
 import dev.vizyovoice.domain.model.Feedback
 import dev.vizyovoice.domain.model.Limits
+import dev.vizyovoice.domain.port.inbound.ManagePrayerAlerts
 import dev.vizyovoice.domain.port.inbound.ManageRoutines
 import dev.vizyovoice.domain.port.inbound.PairDevice
 import dev.vizyovoice.domain.port.inbound.ShowOnScreen
@@ -43,6 +45,7 @@ import io.ktor.server.routing.RoutingResolveContext
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.pingPeriod
@@ -93,8 +96,9 @@ fun Application.vizyoModule(
         deps.extraPublicRoutes(this)
         guarded("ProtectedGuards", security.protectedGuards) {
             protectedRoutes(deps)
-            deps.showOnScreen?.let { displayRoutes(it) }
-            deps.manageRoutines?.let { routineRoutes(it) }
+            deps.household.showOnScreen?.let { displayRoutes(it) }
+            deps.household.manageRoutines?.let { routineRoutes(it) }
+            deps.household.managePrayerAlerts?.let { prayerAlertRoutes(it) }
         }
     }
 }
@@ -196,6 +200,19 @@ private fun Route.routineRoutes(routines: ManageRoutines) {
         when (val deleted = routines.delete(call.parameters["name"].orEmpty())) {
             is Outcome.Success -> call.respond(HttpStatusCode.NoContent)
             is Outcome.Failure -> call.respond(HttpStatusCode.NotFound, ErrorDto(deleted.error.code(), deleted.error.message))
+        }
+    }
+}
+
+private fun Route.prayerAlertRoutes(alerts: ManagePrayerAlerts) {
+    get(Api.PRAYER_ALERTS) {
+        call.respond(alerts.alerts().toDto())
+    }
+    put(Api.PRAYER_ALERTS) {
+        // Only the prayers sent change: the others keep their current mode (merged by the use case, under its lock).
+        when (val saved = alerts.save(call.receive<PrayerAlertsDto>().toDomain())) {
+            is Outcome.Success -> call.respond(saved.value.toDto())
+            is Outcome.Failure -> call.respond(HttpStatusCode.ServiceUnavailable, ErrorDto(saved.error.code(), saved.error.message))
         }
     }
 }

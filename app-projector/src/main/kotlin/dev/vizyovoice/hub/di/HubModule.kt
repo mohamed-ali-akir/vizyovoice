@@ -6,15 +6,18 @@ import dev.vizyovoice.adapters.android.AndroidAppLauncher
 import dev.vizyovoice.adapters.android.AndroidDebugBridge
 import dev.vizyovoice.adapters.android.AndroidMedia
 import dev.vizyovoice.adapters.android.AndroidOverlay
+import dev.vizyovoice.adapters.android.AndroidRecitation
 import dev.vizyovoice.adapters.android.AndroidScreen
 import dev.vizyovoice.adapters.android.AndroidVolume
 import dev.vizyovoice.adapters.android.AndroidWavPlayer
+import dev.vizyovoice.adapters.http.HouseholdServices
 import dev.vizyovoice.adapters.http.HttpDependencies
 import dev.vizyovoice.adapters.http.HttpSecurity
 import dev.vizyovoice.adapters.http.VizyoHttpServer
 import dev.vizyovoice.adapters.mawaqit.MawaqitPrayerTimes
 import dev.vizyovoice.adapters.ollama.OllamaConfig
 import dev.vizyovoice.adapters.ollama.OllamaInterpreter
+import dev.vizyovoice.adapters.quran.AlQuranCloud
 import dev.vizyovoice.adapters.rules.RulesInterpreter
 import dev.vizyovoice.adapters.storage.DataStoreStorage
 import dev.vizyovoice.adapters.storage.SettingsStore
@@ -25,6 +28,7 @@ import dev.vizyovoice.domain.port.inbound.ExecuteCommand
 import dev.vizyovoice.domain.port.inbound.GetStatus
 import dev.vizyovoice.domain.port.inbound.HandleUtterance
 import dev.vizyovoice.domain.port.inbound.ManageMacros
+import dev.vizyovoice.domain.port.inbound.ManagePrayerAlerts
 import dev.vizyovoice.domain.port.inbound.ManageRoutines
 import dev.vizyovoice.domain.port.inbound.ObserveFeedback
 import dev.vizyovoice.domain.port.inbound.PairDevice
@@ -36,6 +40,8 @@ import dev.vizyovoice.domain.port.outbound.InterpreterPort
 import dev.vizyovoice.domain.port.outbound.MediaPort
 import dev.vizyovoice.domain.port.outbound.OverlayPort
 import dev.vizyovoice.domain.port.outbound.PrayerTimesPort
+import dev.vizyovoice.domain.port.outbound.QuranPort
+import dev.vizyovoice.domain.port.outbound.RecitationPort
 import dev.vizyovoice.domain.port.outbound.ScreenPort
 import dev.vizyovoice.domain.port.outbound.SecretGenerator
 import dev.vizyovoice.domain.port.outbound.SpeechPort
@@ -58,7 +64,9 @@ import dev.vizyovoice.domain.service.HandleUtteranceService
 import dev.vizyovoice.domain.service.ManageMacrosService
 import dev.vizyovoice.domain.service.ManageRoutinesService
 import dev.vizyovoice.domain.service.PairDeviceService
+import dev.vizyovoice.domain.service.PrayerAlertService
 import dev.vizyovoice.domain.service.PrayerService
+import dev.vizyovoice.domain.service.QuranService
 import dev.vizyovoice.domain.service.RoutineScheduler
 import dev.vizyovoice.domain.service.SecureSecretGenerator
 import dev.vizyovoice.domain.service.ShowOnScreenService
@@ -108,19 +116,7 @@ fun hubModule(version: String) =
         single<VideoFinderPort> { YouTubeVideoFinder.create() }
         single<Clock> { SystemClock }
         single<SecretGenerator> { SecureSecretGenerator() }
-        single {
-            val settings = get<SettingsStore>()
-            OllamaInterpreter.create { settings.settings.first().let { OllamaConfig(it.ollamaUrl, it.model) } }
-        }
-        // Chain of responsibility: local LLM first, French rules when it is offline or does not understand.
-        single<InterpreterPort> {
-            val rules = RulesInterpreter()
-            ExactFirstInterpreter(
-                exact = rules,
-                general = FallbackInterpreter(primary = get<OllamaInterpreter>(), fallback = rules),
-                validator = get(),
-            )
-        }
+        interpreters()
 
         // Domain
         assistantServices()
@@ -138,12 +134,38 @@ fun hubModule(version: String) =
         single<GetStatus> { GetStatusService(version, get(), get(), get(), get()) }
 
         // Inbound adapter
-        single { HttpDependencies(get(), get(), get(), get(), get(), pairDevice = get(), showOnScreen = get(), manageRoutines = get()) }
+        single {
+            HttpDependencies(
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+                pairDevice = get(),
+                household = HouseholdServices(showOnScreen = get(), manageRoutines = get(), managePrayerAlerts = get()),
+            )
+        }
         single { VizyoHttpServer(get(), HttpSecurity.standard(get())) }
         single { MdnsAdvertiser(androidContext()) }
     }
 
 /** Spoken answers and announcements: Piper on the PC, played on the projector. */
+private fun Module.interpreters() {
+    single {
+        val settings = get<SettingsStore>()
+        OllamaInterpreter.create { settings.settings.first().let { OllamaConfig(it.ollamaUrl, it.model) } }
+    }
+    // Chain of responsibility: local LLM first, French rules when it is offline or does not understand.
+    single<InterpreterPort> {
+        val rules = RulesInterpreter()
+        ExactFirstInterpreter(
+            exact = rules,
+            general = FallbackInterpreter(primary = get<OllamaInterpreter>(), fallback = rules),
+            validator = get(),
+        )
+    }
+}
+
 private fun Module.speechServices() {
     single { AndroidWavPlayer(androidContext()) }
     single<SpeechPort> {
@@ -173,6 +195,9 @@ private fun Module.assistantServices() {
         )
     }
     single<PrayerTimesPort> { get<MawaqitPrayerTimes>() }
+    single<QuranPort> { AlQuranCloud.create(File(androidContext().filesDir, "quran")) }
+    single<RecitationPort> { AndroidRecitation(androidContext()) }
+    singleOf(::QuranService)
     single {
         val settings = get<SettingsStore>()
         DebugBridgeGuard(get(), get(), get()) { settings.settings.first().debugAutoOffMinutes }
@@ -180,5 +205,14 @@ private fun Module.assistantServices() {
     singleOf(::PrayerService)
     single { ManageRoutinesService(get(), get(), get()) } bind ManageRoutines::class
     singleOf(::RoutineScheduler)
-    single<AssistantActions> { AssistantActions.of(get<DebugBridgeGuard>(), get<PrayerService>(), get<ManageRoutinesService>()) }
+    singleOf(::PrayerAlertService) { bind<ManagePrayerAlerts>() }
+    single<AssistantActions> {
+        AssistantActions.of(
+            get<DebugBridgeGuard>(),
+            get<PrayerService>(),
+            get<ManageRoutinesService>(),
+            get<QuranService>(),
+            get<ShowOnScreenService>(),
+        )
+    }
 }

@@ -38,6 +38,7 @@ object CommandCodec {
             "show_message" -> Command.ShowMessage(argument)
             "announce" -> Command.Announce(argument)
             "remind" -> parseRemind(argument)
+            "recite" -> argument.split(':').map(String::toInt).let { Command.Recite(it[0], it.getOrElse(1) { 1 }) }
             "run_macro" -> Command.RunMacro(argument)
             "seek_to" -> Command.SeekTo(argument.toInt())
             "seek_by" -> Command.SeekBy(argument.toInt())
@@ -59,6 +60,7 @@ object CommandCodec {
             is Command.ShowMessage -> "show_message:${command.text}"
             is Command.Announce -> "announce:${command.text}"
             is Command.Remind -> formatRemind(command)
+            is Command.Recite -> "recite:${command.surah}${if (command.fromAyah > 1) ":${command.fromAyah}" else ""}"
             is Command.RunMacro -> "run_macro:${command.name}"
             is Command.SeekTo -> "seek_to:${command.seconds}"
             is Command.SeekBy -> "seek_by:${if (command.seconds > 0) "+" else ""}${command.seconds}"

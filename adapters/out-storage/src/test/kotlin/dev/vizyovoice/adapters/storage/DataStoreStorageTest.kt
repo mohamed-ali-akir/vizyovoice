@@ -3,11 +3,15 @@ package dev.vizyovoice.adapters.storage
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.vizyovoice.domain.model.AlertMode
 import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.model.PairedDevice
+import dev.vizyovoice.domain.model.Prayer
+import dev.vizyovoice.domain.model.PrayerAlerts
+import dev.vizyovoice.domain.model.Routine
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -129,4 +133,21 @@ class DataStoreStorageTest {
         StoredMacro("x", listOf(StoredCommand.LaunchApp("PLEX"))).toDomain() shouldBe null
         StoredCommand.Media("REWIND").toDomain() shouldBe null
     }
+
+    @Test
+    fun `prayer alerts survive a restart, defaults fill the rest, a recitation survives in a routine`(): Unit =
+        runBlocking {
+            open("alerts.preferences_pb").let { storage ->
+                storage.prayerAlerts() shouldBe PrayerAlerts()
+                storage.savePrayerAlerts(PrayerAlerts(mapOf(Prayer.FAJR to AlertMode.OFF, Prayer.SHURUQ to AlertMode.DISCREET)))
+                storage.saveRoutine(Routine("coran vendredi", 9 * 60, listOf(Command.Recite(18, 5))))
+            }
+            scopes.forEach { it.cancel() }
+            val reopened = open("alerts.preferences_pb")
+            val alerts = reopened.prayerAlerts()
+            alerts.mode(Prayer.FAJR) shouldBe AlertMode.OFF
+            alerts.mode(Prayer.SHURUQ) shouldBe AlertMode.DISCREET
+            alerts.mode(Prayer.MAGHRIB) shouldBe AlertMode.FULL
+            reopened.routines().single().commands shouldBe listOf(Command.Recite(18, 5))
+        }
 }

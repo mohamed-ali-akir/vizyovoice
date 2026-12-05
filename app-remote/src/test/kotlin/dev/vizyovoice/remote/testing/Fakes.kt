@@ -140,6 +140,22 @@ class FakeProjectorApi : ProjectorApi {
         return ApiResult.Success(Unit)
     }
 
+    var alerts =
+        mutableMapOf("FAJR" to "DISCREET", "SHURUQ" to "OFF", "DHUHR" to "FULL", "ASR" to "FULL", "MAGHRIB" to "FULL", "ISHA" to "FULL")
+    var alertsError: ApiError? = null
+
+    override suspend fun prayerAlerts(): ApiResult<dev.vizyovoice.contracts.PrayerAlertsDto> =
+        alertsError?.let { ApiResult.Failure(it) } ?: ApiResult.Success(dev.vizyovoice.contracts.PrayerAlertsDto(alerts.toMap()))
+
+    override suspend fun savePrayerAlert(
+        prayer: String,
+        mode: String,
+    ): ApiResult<dev.vizyovoice.contracts.PrayerAlertsDto> {
+        alertsError?.let { return ApiResult.Failure(it) }
+        alerts[prayer] = mode
+        return ApiResult.Success(dev.vizyovoice.contracts.PrayerAlertsDto(alerts.toMap()))
+    }
+
     val sent = mutableListOf<String>()
     var sendResult: ApiResult<FeedbackDto> = ApiResult.Success(FeedbackDto(true, "Envoyé"))
 

@@ -27,6 +27,7 @@ include(
     ":adapters:out-storage",
     ":adapters:out-youtube",
     ":adapters:out-mawaqit",
+    ":adapters:out-quran",
     ":adapters:out-voice",
     ":app-projector",
     ":app-remote",

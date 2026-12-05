@@ -9,6 +9,7 @@ import dev.vizyovoice.contracts.ErrorDto
 import dev.vizyovoice.contracts.FeedbackDto
 import dev.vizyovoice.contracts.MacroDto
 import dev.vizyovoice.contracts.MediaActionDto
+import dev.vizyovoice.contracts.PrayerAlertsDto
 import dev.vizyovoice.contracts.RoutineDto
 import dev.vizyovoice.contracts.StatusDto
 import dev.vizyovoice.contracts.UtteranceRequest
@@ -23,6 +24,7 @@ import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -198,6 +200,32 @@ class RoutesTest {
             text.status shouldBe HttpStatusCode.UnsupportedMediaType
             text.body<ErrorDto>().code shouldBe "unsupported_media_type"
             fakes.shownOnScreen shouldBe emptyList()
+        }
+
+    @Test
+    fun `prayer alerts list every prayer, a partial change keeps the others, a bad value is a 400`() =
+        withApp {
+            val client = jsonClient()
+            val initial = client.get(Api.PRAYER_ALERTS).body<PrayerAlertsDto>().modes
+            initial["FAJR"] shouldBe "DISCREET"
+            initial["SHURUQ"] shouldBe "OFF"
+            initial["ASR"] shouldBe "FULL"
+            initial.size shouldBe 6
+            val changed =
+                client.put(Api.PRAYER_ALERTS) {
+                    contentType(ContentType.Application.Json)
+                    setBody(PrayerAlertsDto(mapOf("FAJR" to "OFF")))
+                }
+            changed.status shouldBe HttpStatusCode.OK
+            changed.body<PrayerAlertsDto>().modes shouldBe initial + ("FAJR" to "OFF")
+            listOf(mapOf("FAJR" to "LOUD"), mapOf("NOON" to "FULL")).forEach { bad ->
+                client
+                    .put(Api.PRAYER_ALERTS) {
+                        contentType(ContentType.Application.Json)
+                        setBody(PrayerAlertsDto(bad))
+                    }.status shouldBe HttpStatusCode.BadRequest
+            }
+            client.get(Api.PRAYER_ALERTS).body<PrayerAlertsDto>().modes["FAJR"] shouldBe "OFF"
         }
 
     @Test

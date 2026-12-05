@@ -87,6 +87,15 @@ sealed interface Command {
         val daily: Boolean = false,
     ) : Command
 
+    /**
+     * Recitation of surah [surah] (1..114) from verse [fromAyah]: the reciter's audio verse after verse, with the
+     * Arabic text and its French meaning on screen ("récite la sourate Yassine").
+     */
+    data class Recite(
+        val surah: Int,
+        val fromAyah: Int = 1,
+    ) : Command
+
     /** A spoken or displayed answer: prayer times, Hijri date, Ramadan. [prayer] is set for [InfoTopic.PRAYER_TIME]. */
     data class Tell(
         val topic: InfoTopic,

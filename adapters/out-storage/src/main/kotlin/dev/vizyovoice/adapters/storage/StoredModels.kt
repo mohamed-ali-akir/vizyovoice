@@ -93,6 +93,13 @@ internal sealed interface StoredCommand {
     ) : StoredCommand
 
     @Serializable
+    @SerialName("recite")
+    data class Recite(
+        val surah: Int,
+        val fromAyah: Int = 1,
+    ) : StoredCommand
+
+    @Serializable
     @SerialName("run_macro")
     data class RunMacro(
         val name: String,
@@ -153,6 +160,7 @@ internal fun Command.toStored(): StoredCommand =
         is Command.ShowMessage -> StoredCommand.ShowMessage(text)
         is Command.Announce -> StoredCommand.Announce(text)
         is Command.Remind -> StoredCommand.Remind(minuteOfDay, text, daily)
+        is Command.Recite -> StoredCommand.Recite(surah, fromAyah)
         is Command.RunMacro -> StoredCommand.RunMacro(name)
         is Command.SeekTo -> StoredCommand.SeekTo(seconds)
         is Command.SeekBy -> StoredCommand.SeekBy(seconds)
@@ -174,6 +182,7 @@ internal fun StoredCommand.toDomain(): Command? =
         is StoredCommand.ShowMessage -> Command.ShowMessage(text)
         is StoredCommand.Announce -> Command.Announce(text)
         is StoredCommand.Remind -> Command.Remind(minuteOfDay, text, daily)
+        is StoredCommand.Recite -> Command.Recite(surah, fromAyah)
         is StoredCommand.RunMacro -> Command.RunMacro(name)
         is StoredCommand.SeekTo -> Command.SeekTo(seconds)
         is StoredCommand.SeekBy -> Command.SeekBy(seconds)

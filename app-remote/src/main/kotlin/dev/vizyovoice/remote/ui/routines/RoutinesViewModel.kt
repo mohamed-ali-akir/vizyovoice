@@ -38,6 +38,8 @@ data class RoutinesUiState(
     val macros: List<String> = emptyList(),
     val error: UiText? = null,
     val editor: RoutineEditorState? = null,
+    /** Alert mode per prayer ("FAJR" to "DISCREET"); empty when the projector could not tell. */
+    val alerts: Map<String, String> = emptyMap(),
 )
 
 /** Routines: planned macros and spoken reminders, run by the projector at a fixed time. */
@@ -57,6 +59,9 @@ class RoutinesViewModel(
                     ?.map { it.name }
                     ?.sorted()
                     .orEmpty()
+            // Optional: an older projector without prayer alerts simply hides the card.
+            val alerts = (api.prayerAlerts() as? ApiResult.Success)?.value?.modes.orEmpty()
+            _state.update { it.copy(alerts = alerts) }
             when (val result = api.routines()) {
                 is ApiResult.Success -> {
                     _state.update { it.copy(loading = false, routines = result.value.sortedBy(RoutineDto::minuteOfDay), macros = macros) }
@@ -74,6 +79,18 @@ class RoutinesViewModel(
         viewModelScope.launch {
             when (val result = api.deleteRoutine(name)) {
                 is ApiResult.Success -> _state.update { it.copy(routines = it.routines.filterNot { r -> r.name == name }) }
+                is ApiResult.Failure -> fail(result.error)
+            }
+        }
+    }
+
+    fun setAlert(
+        prayer: String,
+        mode: String,
+    ) {
+        viewModelScope.launch {
+            when (val result = api.savePrayerAlert(prayer, mode)) {
+                is ApiResult.Success -> _state.update { it.copy(alerts = result.value.modes) }
                 is ApiResult.Failure -> fail(result.error)
             }
         }

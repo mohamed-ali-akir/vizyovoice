@@ -2,6 +2,7 @@ package dev.vizyovoice.domain.port.outbound
 
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.PairedDevice
+import dev.vizyovoice.domain.model.PrayerAlerts
 import dev.vizyovoice.domain.model.Routine
 
 interface StoragePort {
@@ -21,6 +22,10 @@ interface StoragePort {
     suspend fun deleteRoutine(name: String): Boolean
 
     suspend fun pairedDevices(): List<PairedDevice>
+
+    suspend fun prayerAlerts(): PrayerAlerts
+
+    suspend fun savePrayerAlerts(alerts: PrayerAlerts)
 
     suspend fun savePairedDevice(device: PairedDevice)
 }

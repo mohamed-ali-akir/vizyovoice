@@ -14,6 +14,7 @@ import dev.vizyovoice.domain.model.Command.SleepTimer
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.port.outbound.Interpretation
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.runBlocking
@@ -338,5 +339,22 @@ class RulesInterpreterTest {
                 arguments("éteins dans deux heures", SleepTimer(120)),
                 arguments("monte le son de vingt", AdjustVolume(20)),
             )
+    }
+
+    @Test
+    fun `recitation by surah name or number, from a verse, and stopped by voice`() {
+        commandsOf("récite la sourate Yassine") shouldBe listOf(Command.Recite(36))
+        commandsOf("mets la sourate Ya Sin") shouldBe listOf(Command.Recite(36))
+        commandsOf("récite-moi la sourate al-Kahf à partir du verset dix") shouldBe listOf(Command.Recite(18, 10))
+        commandsOf("lis la sourate trente six") shouldBe listOf(Command.Recite(36))
+        commandsOf("récite la Fatiha") shouldBe listOf(Command.Recite(1))
+        commandsOf("récite la sourate de la caverne") shouldBe listOf(Command.Recite(18))
+        commandsOf("arrête la récitation") shouldBe listOf(Command.Media(MediaAction.PAUSE))
+        // An unknown name is never turned into some other surah.
+        (interpret("récite la sourate inexistante") as? Interpretation.Understood)
+            ?.commands
+            .orEmpty()
+            .filterIsInstance<Command.Recite>()
+            .shouldBeEmpty()
     }
 }

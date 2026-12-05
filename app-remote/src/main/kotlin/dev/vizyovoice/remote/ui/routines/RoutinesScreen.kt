@@ -86,7 +86,8 @@ fun RoutinesScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            // Room under the last card so the "Programmer" button never hides it.
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             state.error?.let { error ->
@@ -99,6 +100,9 @@ fun RoutinesScreen(
             }
             items(state.routines, key = { it.name }) { routine ->
                 RoutineCard(routine, onDelete = { viewModel.delete(routine.name) })
+            }
+            if (state.alerts.isNotEmpty()) {
+                item(key = "prayer-alerts") { PrayerAlertsCard(state.alerts, viewModel::setAlert) }
             }
         }
     }
@@ -126,6 +130,44 @@ private fun RoutineCard(
         }
     }
 }
+
+/** One row per prayer: off, discreet (silent bubble) or full (pause, full screen, spoken). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PrayerAlertsCard(
+    alerts: Map<String, String>,
+    onChange: (prayer: String, mode: String) -> Unit,
+) {
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.alerts_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.alerts_hint), style = MaterialTheme.typography.bodySmall)
+            PRAYERS.filter { (key, _) -> key in alerts }.forEach { (key, label) ->
+                Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MODES.forEach { (mode, modeLabel) ->
+                        FilterChip(
+                            selected = alerts[key] == mode,
+                            onClick = { onChange(key, mode) },
+                            label = { Text(stringResource(modeLabel)) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val PRAYERS =
+    listOf(
+        "FAJR" to R.string.prayer_fajr,
+        "SHURUQ" to R.string.prayer_shuruq,
+        "DHUHR" to R.string.prayer_dhuhr,
+        "ASR" to R.string.prayer_asr,
+        "MAGHRIB" to R.string.prayer_maghrib,
+        "ISHA" to R.string.prayer_isha,
+    )
+private val MODES = listOf("OFF" to R.string.alert_off, "DISCREET" to R.string.alert_discreet, "FULL" to R.string.alert_full)
 
 @Composable
 private fun daysText(routine: RoutineDto): String =

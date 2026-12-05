@@ -129,6 +129,10 @@ private fun CommandDto.assistantText(): UiText =
             UiText.Res(topic.labelRes())
         }
 
+        is CommandDto.Recite -> {
+            UiText.Res(R.string.command_recite, listOf(surah))
+        }
+
         is CommandDto.Remind -> {
             UiText.Res(
                 if (daily) R.string.command_remind_daily else R.string.command_remind,
