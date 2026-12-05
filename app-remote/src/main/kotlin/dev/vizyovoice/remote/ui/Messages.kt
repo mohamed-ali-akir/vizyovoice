@@ -106,15 +106,39 @@ fun CommandDto.describe(): UiText =
         }
     }
 
-/** Seeking and the wave 2 assistant commands (security, prayer times...). */
+/** Seeking and the wave 2 assistant commands (security, prayer times, reminders...). */
 private fun CommandDto.assistantText(): UiText =
     when (this) {
-        is CommandDto.SeekTo -> UiText.Res(R.string.command_seek_to, listOf(clock(seconds)))
-        is CommandDto.SeekBy -> seekText(seconds)
-        is CommandDto.DisableDebugging -> UiText.Res(R.string.command_disable_debugging)
-        is CommandDto.OpenDebugging -> UiText.Res(R.string.command_open_debugging, listOf(minutes))
-        is CommandDto.Tell -> UiText.Res(topic.labelRes())
-        else -> UiText.Res(R.string.command_unsupported)
+        is CommandDto.SeekTo -> {
+            UiText.Res(R.string.command_seek_to, listOf(clock(seconds)))
+        }
+
+        is CommandDto.SeekBy -> {
+            seekText(seconds)
+        }
+
+        is CommandDto.DisableDebugging -> {
+            UiText.Res(R.string.command_disable_debugging)
+        }
+
+        is CommandDto.OpenDebugging -> {
+            UiText.Res(R.string.command_open_debugging, listOf(minutes))
+        }
+
+        is CommandDto.Tell -> {
+            UiText.Res(topic.labelRes())
+        }
+
+        is CommandDto.Remind -> {
+            UiText.Res(
+                if (daily) R.string.command_remind_daily else R.string.command_remind,
+                listOf(hourMinute(minuteOfDay), text),
+            )
+        }
+
+        else -> {
+            UiText.Res(R.string.command_unsupported)
+        }
     }
 
 fun AppDto.label(): UiText =
@@ -213,3 +237,12 @@ internal fun clock(seconds: Int): String {
 
 private const val SECONDS_PER_MINUTE = 60
 private const val SECONDS_PER_HOUR = 3600
+
+/** 1110 → "18 h 30", 420 → "7 h". */
+internal fun hourMinute(minuteOfDay: Int): String {
+    val hour = minuteOfDay / MINUTES_PER_HOUR
+    val minute = minuteOfDay % MINUTES_PER_HOUR
+    return if (minute == 0) "$hour h" else "%d h %02d".format(hour, minute)
+}
+
+private const val MINUTES_PER_HOUR = 60

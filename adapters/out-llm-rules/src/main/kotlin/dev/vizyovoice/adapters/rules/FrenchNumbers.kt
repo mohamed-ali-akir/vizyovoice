@@ -42,6 +42,15 @@ internal object FrenchNumbers {
     /** "un" and "une" alone are articles far more often than numbers ("un peu plus fort"): they stay words. */
     private val LONE_ARTICLES = setOf("un", "une")
 
+    /** Regex for a small number up to 99, in digits or words ("18", "dix huit", "vingt et une"): hours and minutes. */
+    val SMALL: String by lazy {
+        val word = (UNITS.keys + TENS.keys).sortedByDescending { it.length }.joinToString("|")
+        "(?:\\d{1,2}|(?:$word)(?: (?:et )?(?:$word)){0,2})"
+    }
+
+    /** "dix huit" → 18, "30" → 30; null when [words] are not one number. */
+    fun parse(words: String): Int? = if (words in LONE_ARTICLES) 1 else toDigits(words.split(' ')).singleOrNull()?.toIntOrNull()
+
     /** Digits or a number word that can start a number ("trente", "2", "une"). */
     fun startsNumber(word: String?): Boolean =
         word != null && ((word.isNotEmpty() && word.all(Char::isDigit)) || word in UNITS || word in TENS || word in HUNDREDS)

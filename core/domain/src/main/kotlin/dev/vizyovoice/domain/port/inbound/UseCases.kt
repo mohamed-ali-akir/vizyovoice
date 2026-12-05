@@ -7,6 +7,7 @@ import dev.vizyovoice.domain.model.HubStatus
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.PairingChallenge
 import dev.vizyovoice.domain.model.PairingState
+import dev.vizyovoice.domain.model.Routine
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -44,6 +45,28 @@ interface PairDevice {
     ): Outcome<String>
 
     suspend fun isAuthorized(token: String): Boolean
+}
+
+interface ManageRoutines {
+    suspend fun list(): List<Routine>
+
+    suspend fun save(routine: Routine): Outcome<Routine>
+
+    suspend fun delete(name: String): Outcome<Unit>
+}
+
+/** A phone sends a message or a photo to the big screen ("Envoyer sur l'écran"). */
+interface ShowOnScreen {
+    suspend fun message(
+        from: String,
+        text: String,
+    ): Feedback
+
+    suspend fun photo(
+        from: String,
+        caption: String?,
+        image: ByteArray,
+    ): Feedback
 }
 
 fun interface GetStatus {

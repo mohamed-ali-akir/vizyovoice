@@ -10,6 +10,7 @@ import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.port.inbound.ManageMacros
 import dev.vizyovoice.domain.port.inbound.ObserveFeedback
+import dev.vizyovoice.domain.port.inbound.ShowOnScreen
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
@@ -50,6 +51,48 @@ class FakeUseCases {
                 }
         }
 
+    val shownOnScreen = mutableListOf<String>()
+
+    val showOnScreen =
+        object : ShowOnScreen {
+            override suspend fun message(
+                from: String,
+                text: String,
+            ) = shown("message $from: $text", text.isNotBlank())
+
+            override suspend fun photo(
+                from: String,
+                caption: String?,
+                image: ByteArray,
+            ) = shown("photo $from: $caption (${image.size} B)", image.isNotEmpty())
+
+            private fun shown(
+                what: String,
+                ok: Boolean,
+            ): Feedback {
+                if (!ok) return Feedback(false, DomainError.MessageBlank.message, error = DomainError.MessageBlank)
+                shownOnScreen += what
+                return Feedback(true, what)
+            }
+        }
+
+    val routines = linkedMapOf<String, dev.vizyovoice.domain.model.Routine>()
+
+    val manageRoutines =
+        object : dev.vizyovoice.domain.port.inbound.ManageRoutines {
+            override suspend fun list() = routines.values.toList()
+
+            override suspend fun save(routine: dev.vizyovoice.domain.model.Routine): Outcome<dev.vizyovoice.domain.model.Routine> =
+                if (routine.minuteOfDay !in 0..1439) {
+                    Outcome.Failure(DomainError.RoutineTimeInvalid(routine.minuteOfDay))
+                } else {
+                    Outcome.Success(routine).also { routines[routine.name] = routine }
+                }
+
+            override suspend fun delete(name: String): Outcome<Unit> =
+                if (routines.remove(name) != null) Outcome.Success(Unit) else Outcome.Failure(DomainError.UnknownRoutine(name))
+        }
+
     fun dependencies() =
         HttpDependencies(
             handleUtterance = { text ->
@@ -76,6 +119,8 @@ class FakeUseCases {
             manageMacros = manageMacros,
             getStatus = { HubStatus("0.1.0", 42, setOf(KnownApp.NETFLIX, KnownApp.YOUTUBE), aiOnline = true) },
             observeFeedback = observe,
+            showOnScreen = showOnScreen,
+            manageRoutines = manageRoutines,
         )
 }
 

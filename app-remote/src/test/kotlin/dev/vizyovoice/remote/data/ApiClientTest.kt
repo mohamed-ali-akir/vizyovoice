@@ -142,6 +142,36 @@ class ApiClientTest {
         }
 
     @Test
+    fun `a message for the screen is posted as JSON with the token`() =
+        runTest {
+            val api = client { json(FeedbackDto.serializer(), okFeedback) }
+            api.sendMessage("Papa", "À table") shouldBe ApiResult.Success(okFeedback)
+            val request = requests.single()
+            request.url.encodedPath shouldBe Api.DISPLAY_MESSAGE
+            request.headers[HttpHeaders.Authorization] shouldBe "Bearer $token"
+            request.bodyText() shouldBe """{"from":"Papa","text":"À table"}"""
+        }
+
+    @Test
+    fun `a photo is posted raw with the sender and caption in the query, a refusal still decodes`() =
+        runTest {
+            val refused = FeedbackDto(false, "Ce fichier n'est pas une photo JPEG, PNG ou WebP.", errorCode = "photo_invalid")
+            val api = client { json(FeedbackDto.serializer(), refused, HttpStatusCode.UnprocessableEntity) }
+            api.sendPhoto("Sarah", "La plage", byteArrayOf(1, 2, 3)) shouldBe ApiResult.Success(refused)
+            val request = requests.single()
+            request.url.encodedPath shouldBe Api.DISPLAY_PHOTO
+            request.url.parameters["from"] shouldBe "Sarah"
+            request.url.parameters["caption"] shouldBe "La plage"
+            request.body.contentType.toString() shouldBe "image/jpeg"
+            request.body.toByteArray().toList() shouldBe listOf<Byte>(1, 2, 3)
+            api.sendPhoto("Sarah", null, byteArrayOf(1))
+            requests
+                .last()
+                .url.parameters
+                .contains("caption") shouldBe false
+        }
+
+    @Test
     fun `status is decoded`() =
         runTest {
             val status = StatusDto("0.1.0", 40, listOf(AppDto.YOUTUBE), aiOnline = false)

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.PairedDevice
+import dev.vizyovoice.domain.model.Routine
 import dev.vizyovoice.domain.port.outbound.StoragePort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +21,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/** DataStore-backed storage: macros, paired devices and hub settings, each as one JSON value. */
+/** DataStore-backed storage: macros, routines, paired devices and hub settings, each as one JSON value. */
 class DataStoreStorage internal constructor(
     private val store: DataStore<Preferences>,
 ) : StoragePort,
@@ -34,6 +35,20 @@ class DataStoreStorage internal constructor(
     override suspend fun deleteMacro(name: String): Boolean {
         var removed = false
         update(MACROS, macroList) { list ->
+            list.filterNot { it.name == name }.also { removed = it.size != list.size }
+        }
+        return removed
+    }
+
+    override suspend fun routines(): List<Routine> = read(ROUTINES, routineList).mapNotNull { it.toDomain() }
+
+    override suspend fun saveRoutine(routine: Routine) {
+        update(ROUTINES, routineList) { list -> list.filterNot { it.name == routine.name } + routine.toStored() }
+    }
+
+    override suspend fun deleteRoutine(name: String): Boolean {
+        var removed = false
+        update(ROUTINES, routineList) { list ->
             list.filterNot { it.name == name }.also { removed = it.size != list.size }
         }
         return removed
@@ -83,9 +98,11 @@ class DataStoreStorage internal constructor(
     companion object {
         private val MACROS = stringPreferencesKey("macros")
         private val DEVICES = stringPreferencesKey("paired_devices")
+        private val ROUTINES = stringPreferencesKey("routines")
         private val SETTINGS = stringPreferencesKey("settings")
         private val macroList = ListSerializer(StoredMacro.serializer())
         private val deviceList = ListSerializer(StoredDevice.serializer())
+        private val routineList = ListSerializer(StoredRoutine.serializer())
         private val json =
             Json {
                 ignoreUnknownKeys = true

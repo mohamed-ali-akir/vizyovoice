@@ -46,6 +46,12 @@ private class MemoryStorage : StoragePort {
 
     override suspend fun deleteMacro(name: String) = false
 
+    override suspend fun routines(): List<dev.vizyovoice.domain.model.Routine> = emptyList()
+
+    override suspend fun saveRoutine(routine: dev.vizyovoice.domain.model.Routine) = Unit
+
+    override suspend fun deleteRoutine(name: String) = false
+
     override suspend fun pairedDevices(): List<PairedDevice> = devices.toList()
 
     override suspend fun savePairedDevice(device: PairedDevice) {
@@ -77,6 +83,7 @@ class SecurityTest {
                     deps.getStatus,
                     deps.observeFeedback,
                     pairing,
+                    deps.showOnScreen,
                 ),
                 security,
             )
@@ -254,6 +261,31 @@ class SecurityTest {
             chunked.status shouldBe HttpStatusCode.PayloadTooLarge
             // A small body still goes through to the use case.
             client.pair("000000").status shouldBe HttpStatusCode.Conflict
+        }
+
+    @Test
+    fun `only the photo route accepts a large body, up to its own bound, and still needs the token`() =
+        secured {
+            val client = jsonClient()
+            val photo = ByteArray(2 * 1024 * 1024)
+            val noToken =
+                client.post("${Api.DISPLAY_PHOTO}?from=Papa") {
+                    contentType(ContentType.Image.JPEG)
+                    setBody(photo)
+                }
+            noToken.status shouldBe HttpStatusCode.Unauthorized
+            val tooBig =
+                client.post("${Api.DISPLAY_PHOTO}?from=Papa") {
+                    contentType(ContentType.Image.JPEG)
+                    setBody(ByteArray(4 * 1024 * 1024))
+                }
+            tooBig.status shouldBe HttpStatusCode.PayloadTooLarge
+            val elsewhere =
+                client.post(Api.DISPLAY_MESSAGE) {
+                    contentType(ContentType.Application.Json)
+                    setBody(photo)
+                }
+            elsewhere.status shouldBe HttpStatusCode.PayloadTooLarge
         }
 
     @Test

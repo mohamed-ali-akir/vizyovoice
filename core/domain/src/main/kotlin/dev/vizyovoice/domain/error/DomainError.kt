@@ -43,6 +43,16 @@ sealed class DomainError(
         val length: Int,
     ) : DomainError("Le message est trop long ($length caractères, maximum ${Limits.MAX_MESSAGE_LENGTH}).")
 
+    data object SenderInvalid : DomainError("Le nom de l'expéditeur doit faire entre 1 et ${Limits.MAX_SENDER_LENGTH} caractères.")
+
+    data object PhotoInvalid : DomainError("Ce fichier n'est pas une photo JPEG, PNG ou WebP.")
+
+    data class PhotoTooLarge(
+        val bytes: Int,
+    ) : DomainError("La photo est trop lourde (${bytes / Limits.KB} Ko, maximum ${Limits.MAX_PHOTO_BYTES / Limits.MB} Mo).")
+
+    data object ScreenUnavailable : DomainError("Le projecteur n'a pas pu afficher l'envoi.")
+
     data object QueryBlank : DomainError("La recherche est vide.")
 
     data class QueryTooLong(
@@ -65,6 +75,21 @@ sealed class DomainError(
     ) : DomainError("Une macro contient entre 1 et ${Limits.MAX_COMMANDS_PER_MACRO} actions (reçu : $count).")
 
     data object NestedMacro : DomainError("Une macro ne peut pas lancer une autre macro.")
+
+    data object RoutineNameInvalid :
+        DomainError("Le nom de la routine doit faire entre 1 et ${Limits.MAX_MACRO_NAME_LENGTH} caractères.")
+
+    data class RoutineTimeInvalid(
+        val minuteOfDay: Int,
+    ) : DomainError("L'heure de la routine n'est pas valide.")
+
+    data object ReminderInRoutine : DomainError("Une routine ou une macro ne peut pas créer un rappel.")
+
+    data object TooManyRoutines : DomainError("Trop de routines (${Limits.MAX_ROUTINES} maximum) : supprimez-en une d'abord.")
+
+    data class UnknownRoutine(
+        val name: String,
+    ) : DomainError("La routine « $name » n'existe pas.")
 
     data object StorageUnavailable : DomainError("Le stockage du projecteur est indisponible.")
 

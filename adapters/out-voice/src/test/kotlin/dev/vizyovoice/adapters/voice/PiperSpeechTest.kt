@@ -88,6 +88,18 @@ class PiperSpeechTest {
         }
 
     @Test
+    fun `an oversized answer and a failing address setting play nothing`(): Unit =
+        runBlocking {
+            answer = { wav + ByteArray(PiperSpeech.MAX_WAV_BYTES.toInt()) }
+            speech().fetch("trop long") shouldBe null
+            val broken =
+                PiperSpeech(MockEngine { respond(wav, HttpStatusCode.OK) }, { error("settings unreadable") }, { }, scope)
+            broken.fetch("réglage illisible") shouldBe null
+            answer = { wav }
+            speech().fetch("ok")?.contentEquals(wav) shouldBe true
+        }
+
+    @Test
     fun `a failing player does not stop the next sentences`(): Unit =
         runBlocking {
             var calls = 0

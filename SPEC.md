@@ -195,7 +195,7 @@ Ratio = (impact + qualité de vie + waouh) ÷ effort, avec l'effort noté très 
 - Critères vérifiables : photo affichée en plein écran par `curl` ; phrase parlée sur le projecteur ; routine déclenchée à l'heure.
 - Dépend de : J11
 - Effort conseillé : high (nouvelle surface HTTP, envoi de fichiers)
-- [ ] Fait
+- [x] Fait (code, tests et captures `docs/screenshots/share.png`, `routines.png`). Écarts : pas d'essai sur l'appareil (ADB et port 8765 fermés depuis J10, à rejouer dès le retour du « Débogage USB ») ; la route est `POST /v1/display/message` + `/v1/display/photo` (corps binaire, pas de multipart) ; les rappels dictés passent par les règles hors ligne (Ollama ne les produit pas encore) ; un jour ou « ce soir » collé au bord du rappel est refusé plutôt que deviné.
 
 ### J14 — Rappel de prière et Coran (n°8, n°9)
 - Livrable : à l'heure de chaque prière, pause de la vidéo, nom de la prière en plein écran, annonce parlée (sans aucun son musical), reprise à la voix ; réglage par prière, Fajr discret ; « récite la sourate Yassine » : audio verset par verset, texte arabe et traduction Hamidullah.
@@ -238,6 +238,9 @@ Détail au format ADR dans `docs/DECISIONS.md`. Résumé :
 - detekt 1.23.8 : seule version stable (2.0 encore en alpha) ; le classpath Kotlin de detekt est forcé sur sa version.
 - `out-storage` en Kotlin/JVM via `datastore-preferences-core` : testable sans Android.
 - Modèle par défaut `qwen3.5:4b` avec `think: false` : 90 % sur l'éval, p95 1,02 s, contre 74 % pour `qwen2.5:3b` (ADR-006).
+- Voix : Piper sur le PC, joué par le projecteur ; seules les réponses et les annonces parlent (ADR-017).
+- Envoi vers l'écran : fenêtre superposée plein écran plutôt qu'une activité, photo réduite par le téléphone (ADR-018).
+- Routines exécutées par le projecteur, une minute à la fois, rattrapage limité à 5 minutes (ADR-019).
 
 ## Écarts avec le prompt d'origine (et pourquoi)
 

@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Screens reachable once paired. */
-enum class Destination { Remote, Macros, Settings }
+enum class Destination { Remote, Macros, Routines, Settings }
 
 /** State-based navigation: the stored pairing decides between the pairing flow and the remote. */
 sealed interface Screen {

@@ -63,6 +63,10 @@ class CommandValidator {
                 Outcome.Failure(DomainError.DirectCommandOnly)
             }
 
+            macro.commands.any { it is Command.Remind } -> {
+                Outcome.Failure(DomainError.ReminderInRoutine)
+            }
+
             else -> {
                 when (val checked = validateAll(macro.commands, available)) {
                     is Outcome.Success -> Outcome.Success(Macro(name, checked.value))
@@ -96,6 +100,13 @@ class CommandValidator {
 
                 is Command.Announce -> {
                     messageError(command.text)
+                }
+
+                is Command.Remind -> {
+                    DomainError
+                        .RoutineTimeInvalid(command.minuteOfDay)
+                        .takeUnless { command.minuteOfDay in 0 until Limits.MINUTES_PER_DAY }
+                        ?: messageError(command.text)
                 }
 
                 is Command.RunMacro -> {

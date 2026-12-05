@@ -2,15 +2,22 @@ package dev.vizyovoice.adapters.http
 
 import dev.vizyovoice.contracts.Api
 import dev.vizyovoice.contracts.CommandRequest
+import dev.vizyovoice.contracts.DisplayMessageRequest
 import dev.vizyovoice.contracts.ErrorDto
 import dev.vizyovoice.contracts.FeedbackDto
 import dev.vizyovoice.contracts.MacroDto
 import dev.vizyovoice.contracts.PairRequest
 import dev.vizyovoice.contracts.PairResponse
+import dev.vizyovoice.contracts.RoutineDto
 import dev.vizyovoice.contracts.UtteranceRequest
 import dev.vizyovoice.domain.error.DomainError
 import dev.vizyovoice.domain.error.Outcome
+import dev.vizyovoice.domain.model.Feedback
+import dev.vizyovoice.domain.model.Limits
+import dev.vizyovoice.domain.port.inbound.ManageRoutines
 import dev.vizyovoice.domain.port.inbound.PairDevice
+import dev.vizyovoice.domain.port.inbound.ShowOnScreen
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -23,9 +30,11 @@ import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.ContentTransformationException
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.contentType
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.request.receive
+import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.RouteSelector
@@ -38,12 +47,15 @@ import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.pingPeriod
 import io.ktor.server.websocket.webSocket
+import io.ktor.utils.io.readRemaining
 import io.ktor.websocket.Frame
+import kotlinx.io.readByteArray
 import kotlinx.serialization.SerializationException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 
 private val BAD_REQUEST = ErrorDto("bad_request", "Requête invalide.")
+private val NOT_AN_IMAGE = ErrorDto("unsupported_media_type", "Seules les photos (JPEG, PNG, WebP) peuvent être envoyées.")
 private val INTERNAL_ERROR = ErrorDto("internal_error", "Erreur interne du projecteur.")
 
 fun Application.vizyoModule(
@@ -81,6 +93,8 @@ fun Application.vizyoModule(
         deps.extraPublicRoutes(this)
         guarded("ProtectedGuards", security.protectedGuards) {
             protectedRoutes(deps)
+            deps.showOnScreen?.let { displayRoutes(it) }
+            deps.manageRoutines?.let { routineRoutes(it) }
         }
     }
 }
@@ -146,6 +160,49 @@ private fun Route.protectedRoutes(deps: HttpDependencies) {
             send(Frame.Text(Api.json.encodeToString(FeedbackDto.serializer(), feedback.toDto())))
         }
     }
+}
+
+private fun Route.displayRoutes(screen: ShowOnScreen) {
+    post(Api.DISPLAY_MESSAGE) {
+        val request = call.receive<DisplayMessageRequest>()
+        call.respondFeedback(screen.message(request.from, request.text))
+    }
+    post(Api.DISPLAY_PHOTO) {
+        if (call.request.contentType().contentType != ContentType.Image.Any.contentType) {
+            call.respond(HttpStatusCode.UnsupportedMediaType, NOT_AN_IMAGE)
+            return@post
+        }
+        val from = call.request.queryParameters["from"].orEmpty()
+        val caption = call.request.queryParameters["caption"]
+        // Bounded read: a body sent without Content-Length (chunked) cannot fill the memory either. One byte more
+        // than the limit is enough for the domain to answer "too large".
+        val bytes = call.receiveChannel().readRemaining(Limits.MAX_PHOTO_BYTES.toLong() + 1).readByteArray()
+        call.respondFeedback(screen.photo(from, caption, bytes))
+    }
+}
+
+private fun Route.routineRoutes(routines: ManageRoutines) {
+    get(Api.ROUTINES) {
+        call.respond(routines.list().map { it.toDto() })
+    }
+    post(Api.ROUTINES) {
+        val routine = call.receive<RoutineDto>().toDomain()
+        when (val saved = routines.save(routine)) {
+            is Outcome.Success -> call.respond(HttpStatusCode.Created, saved.value.toDto())
+            is Outcome.Failure -> call.respond(HttpStatusCode.UnprocessableEntity, ErrorDto(saved.error.code(), saved.error.message))
+        }
+    }
+    delete("${Api.ROUTINES}/{name}") {
+        when (val deleted = routines.delete(call.parameters["name"].orEmpty())) {
+            is Outcome.Success -> call.respond(HttpStatusCode.NoContent)
+            is Outcome.Failure -> call.respond(HttpStatusCode.NotFound, ErrorDto(deleted.error.code(), deleted.error.message))
+        }
+    }
+}
+
+private suspend fun ApplicationCall.respondFeedback(feedback: Feedback) {
+    val dto = feedback.toDto()
+    respond(if (dto.success) HttpStatusCode.OK else HttpStatusCode.UnprocessableEntity, dto)
 }
 
 /** Adds a transparent child route (no path segment) whose routes all pass through [guards] first. */

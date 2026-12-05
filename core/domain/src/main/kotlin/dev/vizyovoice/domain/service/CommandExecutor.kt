@@ -125,7 +125,7 @@ class CommandExecutor(
                 runMacro(command, available)
             }
 
-            is Command.DisableDebugging, is Command.OpenDebugging, is Command.Tell -> {
+            is Command.DisableDebugging, is Command.OpenDebugging, is Command.Tell, is Command.Remind -> {
                 delegate(command)
             }
         }
@@ -267,6 +267,7 @@ internal fun Command.describe(): String =
         is Command.DisableDebugging -> "coupure du débogage ADB"
         is Command.OpenDebugging -> "ouverture du débogage ADB"
         is Command.Tell -> "réponse"
+        is Command.Remind -> "rappel"
     }
 
 private const val SECONDS_PER_MINUTE = 60

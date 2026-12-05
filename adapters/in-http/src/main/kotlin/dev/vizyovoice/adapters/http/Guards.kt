@@ -9,6 +9,7 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.plugins.origin
 import io.ktor.server.request.contentLength
 import io.ktor.server.request.httpMethod
+import io.ktor.server.request.path
 import io.ktor.server.response.header
 import java.net.Inet4Address
 import java.net.Inet6Address
@@ -116,10 +117,13 @@ class RateLimitGuard(
  */
 class BodySizeGuard(
     private val maxBytes: Long = DEFAULT_MAX_BYTES,
+    /** Larger bounds for a few exact paths (the photo sent to the screen). */
+    private val allowances: Map<String, Long> = emptyMap(),
 ) : RequestGuard {
     override suspend fun check(call: ApplicationCall): GuardResult {
         val length = call.request.contentLength()
-        val tooLarge = if (length != null) length > maxBytes else call.request.httpMethod in METHODS_WITH_BODY
+        val limit = allowances[call.request.path()] ?: maxBytes
+        val tooLarge = if (length != null) length > limit else call.request.httpMethod in METHODS_WITH_BODY
         return if (tooLarge) {
             GuardResult.Rejected(HttpStatusCode.PayloadTooLarge, ErrorDto("payload_too_large", "Requête trop volumineuse."))
         } else {

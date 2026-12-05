@@ -28,7 +28,7 @@ internal class Clause(
 /** Cuts an utterance into clauses on punctuation and on "et", "puis", "ensuite", then drops filler words. */
 internal object ClauseSplitter {
     private val CONNECTORS = setOf("et", "puis", "ensuite")
-    private val HALVES = setOf("demi", "demie")
+    private val HALVES = setOf("demi", "demie", "quart")
     private val TIME_UNITS = setOf("heure", "heures", "h", "minute", "minutes", "min", "mn")
 
     fun split(text: String): List<Clause> {
@@ -38,6 +38,15 @@ internal object ClauseSplitter {
             .flatMap(::splitOnConnectors)
             .map { Clause(source, Fillers.strip(it)) }
             .filterNot(Clause::isEmpty)
+    }
+
+    /**
+     * The whole utterance as one clause, connectors and punctuation kept: for a reminder whose own words contain
+     * "et" or a comma ("rappelle-moi d'acheter du pain et du lait").
+     */
+    fun whole(text: String): Clause {
+        val source = Tokenizer.nfc(text)
+        return Clause(source, Fillers.strip(Tokenizer.segments(source).flatten()))
     }
 
     private fun splitOnConnectors(tokens: List<Token>): List<List<Token>> {

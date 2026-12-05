@@ -140,6 +140,14 @@ sealed interface CommandDto {
     ) : CommandDto
 
     @Serializable
+    @SerialName("remind")
+    data class Remind(
+        val minuteOfDay: Int,
+        val text: String,
+        val daily: Boolean = false,
+    ) : CommandDto
+
+    @Serializable
     @SerialName("run_macro")
     data class RunMacro(
         val name: String,
@@ -191,6 +199,12 @@ data class UtteranceRequest(
 )
 
 @Serializable
+data class DisplayMessageRequest(
+    val from: String,
+    val text: String,
+)
+
+@Serializable
 data class CommandRequest(
     val command: CommandDto,
 )
@@ -221,6 +235,22 @@ data class MacroDto(
     val name: String,
     @Serializable(with = CommandListSerializer::class)
     val commands: List<CommandDto>,
+)
+
+/**
+ * Commands run at a fixed time. [minuteOfDay] is 0..1439 (projector time); [days] holds java.time.DayOfWeek names
+ * ("MONDAY"…), empty for every day; [once] for a reminder that runs a single time.
+ */
+@Serializable
+data class RoutineDto(
+    val name: String,
+    val minuteOfDay: Int,
+    @Serializable(with = CommandListSerializer::class)
+    val commands: List<CommandDto>,
+    val days: List<String> = emptyList(),
+    val once: Boolean = false,
+    /** ISO date ("2026-12-05") of a reminder set by voice: the only day it runs. */
+    val date: String? = null,
 )
 
 /** Body of every non-2xx response. [code] is stable (for clients), [message] is French (for humans). */

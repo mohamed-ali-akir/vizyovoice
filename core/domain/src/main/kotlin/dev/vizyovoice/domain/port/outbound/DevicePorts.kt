@@ -86,6 +86,21 @@ interface OverlayPort {
     suspend fun show(text: String)
 }
 
+/** Full-screen display of what a phone sent: a message or a photo, closed by itself after a while. */
+interface ScreenPort {
+    suspend fun showMessage(
+        from: String,
+        text: String,
+    ): Boolean
+
+    /** [image] is a JPEG, PNG or WebP already checked by the domain. */
+    suspend fun showPhoto(
+        from: String,
+        caption: String?,
+        image: ByteArray,
+    ): Boolean
+}
+
 /**
  * Says a French sentence aloud on the projector. Returns at once: sentences are queued and spoken in order, and
  * one that cannot be spoken (voice server off, no network) is dropped silently, the overlay bubble stays.

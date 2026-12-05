@@ -28,6 +28,7 @@ class RulesInterpreter : InterpreterPort {
             LaunchAppRule,
             SearchRule,
             InfoRule,
+            RemindRule,
             AnnounceRule,
             ShowMessageRule,
             ModeRule,
@@ -41,8 +42,11 @@ class RulesInterpreter : InterpreterPort {
         // More than 5 clauses are still parsed: the domain then answers "Trop d'actions…", clearer than "pas compris".
         // A hard cap keeps pathological inputs cheap.
         if (clauses.isEmpty() || clauses.size > MAX_CLAUSES) return Interpretation.NotUnderstood()
-        val commands = clauses.map { parse(it, available) ?: return Interpretation.NotUnderstood() }
-        return Interpretation.Understood(commands)
+        val commands = clauses.map { parse(it, available) }
+        if (commands.all { it != null }) return Interpretation.Understood(commands.filterNotNull())
+        // A reminder keeps its own "et" and commas: try the whole sentence as one.
+        val reminder = RemindRule.parse(ClauseSplitter.whole(text), available)
+        return if (reminder != null) Interpretation.Understood(listOf(reminder)) else Interpretation.NotUnderstood()
     }
 
     private fun parse(

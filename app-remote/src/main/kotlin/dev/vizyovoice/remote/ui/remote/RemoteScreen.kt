@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -90,6 +91,7 @@ fun RemoteScreen(
     simple: Boolean,
     onOpenMacros: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenRoutines: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -110,6 +112,9 @@ fun RemoteScreen(
                     if (!simple) {
                         IconButton(onClick = onOpenMacros) {
                             Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = stringResource(R.string.macros_title))
+                        }
+                        IconButton(onClick = onOpenRoutines) {
+                            Icon(Icons.Filled.Alarm, contentDescription = stringResource(R.string.routines_title))
                         }
                     }
                     IconButton(onClick = onOpenSettings) {

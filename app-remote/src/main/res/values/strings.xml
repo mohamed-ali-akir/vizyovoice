@@ -100,6 +100,8 @@
     <string name="command_sleep_timer">Minuteur de %1$d min</string>
     <string name="command_show_message">Message « %1$s »</string>
     <string name="command_announce">Annonce « %1$s »</string>
+    <string name="command_remind">Rappel à %1$s : %2$s</string>
+    <string name="command_remind_daily">Rappel chaque jour à %1$s : %2$s</string>
     <string name="command_run_macro">Macro « %1$s »</string>
     <string name="command_disable_debugging">Couper le débogage ADB</string>
     <string name="command_open_debugging">Ouvrir le débogage ADB %1$d min</string>
@@ -148,4 +150,30 @@
     <string name="settings_forget">Oublier ce projecteur</string>
     <string name="settings_forget_text">Le téléphone devra être appairé à nouveau avec un code affiché sur le projecteur.</string>
     <string name="settings_forget_confirm">Oublier</string>
+
+    <!-- Send to the big screen (share target) -->
+    <string name="share_title">Envoyer sur l\'écran</string>
+    <string name="share_photo">Une photo pour le projecteur</string>
+    <string name="share_sender">Votre prénom</string>
+    <string name="share_message">Message</string>
+    <string name="share_caption">Légende (facultatif)</string>
+    <string name="share_send">Envoyer sur l\'écran</string>
+    <string name="share_sent">C\'est sur l\'écran !</string>
+    <string name="share_sender_missing">Indiquez votre prénom : il s\'affiche avec l\'envoi.</string>
+    <string name="share_text_missing">Le message est vide.</string>
+    <string name="share_photo_unreadable">Cette photo n\'a pas pu être lue.</string>
+
+    <!-- Routines -->
+    <string name="routines_title">Routines et rappels</string>
+    <string name="routines_new">Programmer</string>
+    <string name="routines_empty">Aucune routine. Programmez une macro ou un rappel, ou dites « rappelle-moi à 18 h de… ».</string>
+    <string name="routines_delete">Supprimer la routine</string>
+    <string name="routines_once">une fois</string>
+    <string name="routines_every_day">tous les jours</string>
+    <string name="routines_kind_message">Rappel parlé</string>
+    <string name="routines_kind_macro">Macro</string>
+    <string name="routines_message">Phrase à dire</string>
+    <string name="routines_no_macro">Aucune macro enregistrée : créez-en une d\'abord.</string>
+    <string name="routines_days_hint">Jours (aucun choisi : tous les jours)</string>
+    <string name="routine_macro_missing">Choisissez une macro.</string>
 </resources>

@@ -137,6 +137,30 @@ class FakeSpeech : dev.vizyovoice.domain.port.outbound.SpeechPort {
     }
 }
 
+class FakeScreen(
+    var works: Boolean = true,
+) : dev.vizyovoice.domain.port.outbound.ScreenPort {
+    val shown = mutableListOf<String>()
+
+    override suspend fun showMessage(
+        from: String,
+        text: String,
+    ): Boolean {
+        shown += "message $from: $text"
+        return works
+    }
+
+    override suspend fun showPhoto(
+        from: String,
+        caption: String?,
+        image: ByteArray,
+    ): Boolean {
+        if (!works) error("decoder crashed")
+        shown += "photo $from: $caption (${image.size} B)"
+        return true
+    }
+}
+
 class InMemoryStorage : StoragePort {
     var failReads = 0
     var failWrites = false
@@ -152,6 +176,17 @@ class InMemoryStorage : StoragePort {
     }
 
     override suspend fun deleteMacro(name: String): Boolean = macroMap.remove(name) != null
+
+    val routineMap = linkedMapOf<String, dev.vizyovoice.domain.model.Routine>()
+
+    override suspend fun routines(): List<dev.vizyovoice.domain.model.Routine> = routineMap.values.toList()
+
+    override suspend fun saveRoutine(routine: dev.vizyovoice.domain.model.Routine) {
+        check(!failWrites) { "disk full" }
+        routineMap[routine.name] = routine
+    }
+
+    override suspend fun deleteRoutine(name: String): Boolean = routineMap.remove(name) != null
 
     override suspend fun pairedDevices(): List<PairedDevice> {
         if (failReads > 0) {

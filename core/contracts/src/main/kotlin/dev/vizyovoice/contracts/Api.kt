@@ -16,6 +16,16 @@ object Api {
     const val STATUS = "/v1/status"
     const val MACROS = "/v1/macros"
     const val EVENTS = "/v1/events"
+    const val ROUTINES = "/v1/routines"
+
+    /** `POST {"from", "text"}`: a message shown full screen and said aloud. */
+    const val DISPLAY_MESSAGE = "/v1/display/message"
+
+    /**
+     * `POST` raw JPEG, PNG or WebP bytes (`Content-Type: image/…`), `?from=Papa&caption=…`: a photo shown full screen.
+     * The only route accepting more than 16 KB.
+     */
+    const val DISPLAY_PHOTO = "/v1/display/photo"
 
     /** One JSON configuration for both sides. Commands are polymorphic on the "type" field. */
     val json: Json =

@@ -37,6 +37,7 @@ object CommandCodec {
             "sleep_timer" -> Command.SleepTimer(argument.toInt())
             "show_message" -> Command.ShowMessage(argument)
             "announce" -> Command.Announce(argument)
+            "remind" -> parseRemind(argument)
             "run_macro" -> Command.RunMacro(argument)
             "seek_to" -> Command.SeekTo(argument.toInt())
             "seek_by" -> Command.SeekBy(argument.toInt())
@@ -57,6 +58,7 @@ object CommandCodec {
             is Command.SleepTimer -> "sleep_timer:${command.minutes}"
             is Command.ShowMessage -> "show_message:${command.text}"
             is Command.Announce -> "announce:${command.text}"
+            is Command.Remind -> formatRemind(command)
             is Command.RunMacro -> "run_macro:${command.name}"
             is Command.SeekTo -> "seek_to:${command.seconds}"
             is Command.SeekBy -> "seek_by:${if (command.seconds > 0) "+" else ""}${command.seconds}"
@@ -64,6 +66,21 @@ object CommandCodec {
             is Command.OpenDebugging -> "open_debugging:${command.minutes}"
             is Command.Tell -> "tell:${command.topic.name}${command.prayer?.let { ":${it.name}" }.orEmpty()}"
         }
+
+    private fun formatRemind(command: Command.Remind): String {
+        val daily = if (command.daily) "daily:" else ""
+        return "remind:$daily${command.minuteOfDay / MINUTES_PER_HOUR}h${command.minuteOfDay % MINUTES_PER_HOUR}:${command.text}"
+    }
+
+    /** "18h30:sortir le linge", "daily:7h0:prière" (minutes without padding). */
+    private fun parseRemind(argument: String): Command.Remind {
+        val daily = argument.startsWith("daily:")
+        val rest = argument.removePrefix("daily:")
+        val (hour, minute) = rest.substringBefore(':').split('h').map(String::toInt)
+        return Command.Remind(hour * MINUTES_PER_HOUR + minute, rest.substringAfter(':'), daily)
+    }
+
+    private const val MINUTES_PER_HOUR = 60
 
     /** Commands written without any argument ("disable_debugging"). */
     private val NO_ARGUMENT: Map<String, Command> = mapOf("disable_debugging" to Command.DisableDebugging)

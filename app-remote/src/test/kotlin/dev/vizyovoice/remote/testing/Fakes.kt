@@ -122,6 +122,44 @@ class FakeProjectorApi : ProjectorApi {
         return deleteResult
     }
 
+    var routinesResult: ApiResult<List<dev.vizyovoice.contracts.RoutineDto>> = ApiResult.Success(emptyList())
+    val savedRoutines = mutableListOf<dev.vizyovoice.contracts.RoutineDto>()
+    var saveRoutineError: ApiError? = null
+    val deletedRoutines = mutableListOf<String>()
+
+    override suspend fun routines() = routinesResult
+
+    override suspend fun saveRoutine(routine: dev.vizyovoice.contracts.RoutineDto): ApiResult<dev.vizyovoice.contracts.RoutineDto> {
+        saveRoutineError?.let { return ApiResult.Failure(it) }
+        savedRoutines += routine
+        return ApiResult.Success(routine)
+    }
+
+    override suspend fun deleteRoutine(name: String): ApiResult<Unit> {
+        deletedRoutines += name
+        return ApiResult.Success(Unit)
+    }
+
+    val sent = mutableListOf<String>()
+    var sendResult: ApiResult<FeedbackDto> = ApiResult.Success(FeedbackDto(true, "Envoyé"))
+
+    override suspend fun sendMessage(
+        from: String,
+        text: String,
+    ): ApiResult<FeedbackDto> {
+        sent += "message $from: $text"
+        return sendResult
+    }
+
+    override suspend fun sendPhoto(
+        from: String,
+        caption: String?,
+        jpeg: ByteArray,
+    ): ApiResult<FeedbackDto> {
+        sent += "photo $from: $caption (${jpeg.size} B)"
+        return sendResult
+    }
+
     override fun events(): Flow<FeedbackDto> =
         flow {
             eventConnections++

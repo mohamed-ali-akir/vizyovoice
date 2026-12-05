@@ -23,9 +23,17 @@ class FeedbackHub(
 
     override val feedback: SharedFlow<Feedback> = flow.asSharedFlow()
 
-    suspend fun publish(feedback: Feedback): Feedback {
-        safely(Unit) { overlay.show(feedback.message) }
-        if (feedback.isSpoken()) speech?.let { safely(Unit) { it.say(feedback.message) } }
+    /**
+     * @param spoken what to say aloud, if anything (by default the message of an answer or an announcement).
+     * @param bubble false when the screen already shows the content in full (a photo or a message sent to it).
+     */
+    suspend fun publish(
+        feedback: Feedback,
+        spoken: String? = feedback.message.takeIf { feedback.isSpoken() },
+        bubble: Boolean = true,
+    ): Feedback {
+        if (bubble) safely(Unit) { overlay.show(feedback.message) }
+        spoken?.let { text -> speech?.let { safely(Unit) { it.say(text) } } }
         flow.emit(feedback)
         return feedback
     }

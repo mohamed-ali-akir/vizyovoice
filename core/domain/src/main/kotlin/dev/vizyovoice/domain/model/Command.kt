@@ -77,6 +77,16 @@ sealed interface Command {
         val minutes: Int,
     ) : Command
 
+    /**
+     * Spoken reminder at [minuteOfDay] (0..1439, projector time): announced once at the next occurrence, or every
+     * day when [daily] ("rappelle-moi à 18 h de sortir le linge", "tous les jours à 21 h rappelle que…").
+     */
+    data class Remind(
+        val minuteOfDay: Int,
+        val text: String,
+        val daily: Boolean = false,
+    ) : Command
+
     /** A spoken or displayed answer: prayer times, Hijri date, Ramadan. [prayer] is set for [InfoTopic.PRAYER_TIME]. */
     data class Tell(
         val topic: InfoTopic,

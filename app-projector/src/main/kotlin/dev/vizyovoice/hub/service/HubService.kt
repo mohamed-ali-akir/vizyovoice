@@ -17,6 +17,7 @@ import dev.vizyovoice.adapters.mawaqit.MawaqitPrayerTimes
 import dev.vizyovoice.adapters.ollama.OllamaInterpreter
 import dev.vizyovoice.contracts.Api
 import dev.vizyovoice.domain.service.DebugBridgeGuard
+import dev.vizyovoice.domain.service.RoutineScheduler
 import dev.vizyovoice.hub.R
 import dev.vizyovoice.hub.ui.LocalAddress
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +29,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
+import java.time.LocalDateTime
 
 /** Foreground service hosting the local HTTP server; survives the UI and restarts after boot. */
 class HubService : Service() {
@@ -37,6 +39,7 @@ class HubService : Service() {
     private val ollama: OllamaInterpreter by inject()
     private val debugGuard: DebugBridgeGuard by inject()
     private val prayerTimes: MawaqitPrayerTimes by inject()
+    private val routines: RoutineScheduler by inject()
 
     private var startJob: Job? = null
     private var tickJob: Job? = null
@@ -63,13 +66,18 @@ class HubService : Service() {
         tickJob = scope.launch { tickEveryMinute() }
     }
 
-    /** Periodic duties: network ADB watch (and, later, reminders and routines). */
+    /** Periodic duties: network ADB watch, routines and reminders. */
     private suspend fun tickEveryMinute() {
         while (currentCoroutineContext().isActive) {
             runCatching { debugGuard.check() }
                 .onSuccess { Log.d(TAG, "ADB guard: $it") }
                 .onFailure { Log.w(TAG, "ADB guard failed", it) }
-            delay(TICK_MILLIS)
+            // Names only: a reminder's text may be private, it is never logged.
+            runCatching { routines.tick(LocalDateTime.now()) }
+                .onSuccess { if (it.isNotEmpty()) Log.i(TAG, "Routines run: ${it.size}") }
+                .onFailure { Log.w(TAG, "Routines failed", it) }
+            // Wake just after each minute starts, so a 18 h 30 reminder is said at 18:30:01, not up to a minute late.
+            delay(TICK_MILLIS - System.currentTimeMillis() % TICK_MILLIS + TICK_OFFSET_MILLIS)
         }
     }
 
@@ -138,6 +146,7 @@ class HubService : Service() {
         private const val START_ATTEMPTS = 3
         private const val RETRY_DELAY_MILLIS = 2_000L
         private const val TICK_MILLIS = 60_000L
+        private const val TICK_OFFSET_MILLIS = 1_000L
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, HubService::class.java))

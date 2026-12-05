@@ -7,8 +7,11 @@ import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.model.PairedDevice
 import dev.vizyovoice.domain.model.Prayer
+import dev.vizyovoice.domain.model.Routine
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 /** Persistence format, private to this adapter (decoupled from both the domain and the wire contracts). */
 @Serializable
@@ -82,6 +85,14 @@ internal sealed interface StoredCommand {
     ) : StoredCommand
 
     @Serializable
+    @SerialName("remind")
+    data class Remind(
+        val minuteOfDay: Int,
+        val text: String,
+        val daily: Boolean = false,
+    ) : StoredCommand
+
+    @Serializable
     @SerialName("run_macro")
     data class RunMacro(
         val name: String,
@@ -112,6 +123,18 @@ internal data class StoredMacro(
 )
 
 @Serializable
+internal data class StoredRoutine(
+    val name: String,
+    val minuteOfDay: Int,
+    val commands: List<StoredCommand>,
+    /** java.time.DayOfWeek names; empty = every day. */
+    val days: List<String> = emptyList(),
+    val once: Boolean = false,
+    /** ISO date of a voice reminder ("2026-12-05"). */
+    val date: String? = null,
+)
+
+@Serializable
 internal data class StoredDevice(
     val name: String,
     val tokenHash: String,
@@ -129,6 +152,7 @@ internal fun Command.toStored(): StoredCommand =
         is Command.SleepTimer -> StoredCommand.SleepTimer(minutes)
         is Command.ShowMessage -> StoredCommand.ShowMessage(text)
         is Command.Announce -> StoredCommand.Announce(text)
+        is Command.Remind -> StoredCommand.Remind(minuteOfDay, text, daily)
         is Command.RunMacro -> StoredCommand.RunMacro(name)
         is Command.SeekTo -> StoredCommand.SeekTo(seconds)
         is Command.SeekBy -> StoredCommand.SeekBy(seconds)
@@ -149,6 +173,7 @@ internal fun StoredCommand.toDomain(): Command? =
         is StoredCommand.SleepTimer -> Command.SleepTimer(minutes)
         is StoredCommand.ShowMessage -> Command.ShowMessage(text)
         is StoredCommand.Announce -> Command.Announce(text)
+        is StoredCommand.Remind -> Command.Remind(minuteOfDay, text, daily)
         is StoredCommand.RunMacro -> Command.RunMacro(name)
         is StoredCommand.SeekTo -> Command.SeekTo(seconds)
         is StoredCommand.SeekBy -> Command.SeekBy(seconds)
@@ -176,3 +201,15 @@ internal fun StoredMacro.toDomain(): Macro? {
 internal fun PairedDevice.toStored() = StoredDevice(name, tokenHash, pairedAtMillis)
 
 internal fun StoredDevice.toDomain() = PairedDevice(name, tokenHash, pairedAtMillis)
+
+internal fun Routine.toStored() =
+    StoredRoutine(name, minuteOfDay, commands.map { it.toStored() }, days.map { it.name }.sorted(), once, date?.toString())
+
+/** Like a macro, a routine with an unreadable command or day is dropped rather than silently changed. */
+internal fun StoredRoutine.toDomain(): Routine? {
+    val mapped = commands.map { it.toDomain() }
+    val weekDays = days.map { day -> DayOfWeek.entries.firstOrNull { it.name == day } }
+    val day = date?.let { runCatching { LocalDate.parse(it) }.getOrNull() ?: return null }
+    if (mapped.any { it == null } || weekDays.any { it == null }) return null
+    return Routine(name, minuteOfDay, mapped.filterNotNull(), weekDays.filterNotNull().toSet(), once, day)
+}

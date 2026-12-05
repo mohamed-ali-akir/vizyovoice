@@ -3,11 +3,13 @@ package dev.vizyovoice.remote.data
 import dev.vizyovoice.contracts.Api
 import dev.vizyovoice.contracts.CommandDto
 import dev.vizyovoice.contracts.CommandRequest
+import dev.vizyovoice.contracts.DisplayMessageRequest
 import dev.vizyovoice.contracts.ErrorDto
 import dev.vizyovoice.contracts.FeedbackDto
 import dev.vizyovoice.contracts.MacroDto
 import dev.vizyovoice.contracts.PairRequest
 import dev.vizyovoice.contracts.PairResponse
+import dev.vizyovoice.contracts.RoutineDto
 import dev.vizyovoice.contracts.StatusDto
 import dev.vizyovoice.contracts.UtteranceRequest
 import io.ktor.client.HttpClient
@@ -25,6 +27,7 @@ import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -69,6 +72,25 @@ interface ProjectorApi {
     suspend fun saveMacro(macro: MacroDto): ApiResult<MacroDto>
 
     suspend fun deleteMacro(name: String): ApiResult<Unit>
+
+    suspend fun routines(): ApiResult<List<RoutineDto>>
+
+    suspend fun saveRoutine(routine: RoutineDto): ApiResult<RoutineDto>
+
+    suspend fun deleteRoutine(name: String): ApiResult<Unit>
+
+    /** A message shown full screen and said aloud. A 422 (refused) still carries a [FeedbackDto]. */
+    suspend fun sendMessage(
+        from: String,
+        text: String,
+    ): ApiResult<FeedbackDto>
+
+    /** A JPEG shown full screen. A 422 (refused) still carries a [FeedbackDto]. */
+    suspend fun sendPhoto(
+        from: String,
+        caption: String?,
+        jpeg: ByteArray,
+    ): ApiResult<FeedbackDto>
 
     /**
      * Live feedbacks pushed by the projector (WebSocket). The flow completes when the
@@ -142,6 +164,46 @@ class ApiClient(
             }
         }
 
+    override suspend fun sendMessage(
+        from: String,
+        text: String,
+    ): ApiResult<FeedbackDto> =
+        authorized { pairing ->
+            http
+                .post(pairing.address.baseUrl + Api.DISPLAY_MESSAGE) {
+                    bearerAuth(pairing.token)
+                    contentType(ContentType.Application.Json)
+                    setBody(DisplayMessageRequest(from, text))
+                }.feedbackOrFailure()
+        }
+
+    override suspend fun sendPhoto(
+        from: String,
+        caption: String?,
+        jpeg: ByteArray,
+    ): ApiResult<FeedbackDto> =
+        authorized { pairing ->
+            http
+                .post(pairing.address.baseUrl + Api.DISPLAY_PHOTO) {
+                    bearerAuth(pairing.token)
+                    parameter("from", from)
+                    caption?.let { parameter("caption", it) }
+                    contentType(ContentType.Image.JPEG)
+                    setBody(jpeg)
+                    // Up to 3 MB over Wi-Fi: more room than a sentence.
+                    timeout {
+                        requestTimeoutMillis = UPLOAD_TIMEOUT_MS
+                        socketTimeoutMillis = UPLOAD_TIMEOUT_MS
+                    }
+                }.feedbackOrFailure()
+        }
+
+    private suspend fun HttpResponse.feedbackOrFailure(): ApiResult<FeedbackDto> =
+        when (status) {
+            HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity -> ApiResult.Success(body())
+            else -> ApiResult.Failure(failureOf(this))
+        }
+
     override suspend fun status(): ApiResult<StatusDto> =
         authorized { pairing ->
             val response = http.get(pairing.address.baseUrl + Api.STATUS) { bearerAuth(pairing.token) }
@@ -172,6 +234,35 @@ class ApiClient(
         authorized { pairing ->
             val response =
                 http.delete(pairing.address.baseUrl + Api.MACROS + "/" + name.encodeURLPathPart()) {
+                    bearerAuth(pairing.token)
+                }
+            if (response.status.value in SUCCESS_RANGE) ApiResult.Success(Unit) else ApiResult.Failure(failureOf(response))
+        }
+
+    override suspend fun routines(): ApiResult<List<RoutineDto>> =
+        authorized { pairing ->
+            val response = http.get(pairing.address.baseUrl + Api.ROUTINES) { bearerAuth(pairing.token) }
+            if (response.status == HttpStatusCode.OK) ApiResult.Success(response.body()) else ApiResult.Failure(failureOf(response))
+        }
+
+    override suspend fun saveRoutine(routine: RoutineDto): ApiResult<RoutineDto> =
+        authorized { pairing ->
+            val response =
+                http.post(pairing.address.baseUrl + Api.ROUTINES) {
+                    bearerAuth(pairing.token)
+                    contentType(ContentType.Application.Json)
+                    setBody(routine)
+                }
+            when (response.status) {
+                HttpStatusCode.OK, HttpStatusCode.Created -> ApiResult.Success(response.body())
+                else -> ApiResult.Failure(failureOf(response))
+            }
+        }
+
+    override suspend fun deleteRoutine(name: String): ApiResult<Unit> =
+        authorized { pairing ->
+            val response =
+                http.delete(pairing.address.baseUrl + Api.ROUTINES + "/" + name.encodeURLPathPart()) {
                     bearerAuth(pairing.token)
                 }
             if (response.status.value in SUCCESS_RANGE) ApiResult.Success(Unit) else ApiResult.Failure(failureOf(response))
@@ -256,6 +347,9 @@ class ApiClient(
 
         /** An utterance may wait for the local LLM (2.5 s budget) then execute: a little more room. */
         const val REQUEST_TIMEOUT_MS = 8_000L
+
+        /** A photo for the big screen. */
+        const val UPLOAD_TIMEOUT_MS = 30_000L
 
         private const val PING_INTERVAL_S = 15L
         private val SUCCESS_RANGE = 200..299

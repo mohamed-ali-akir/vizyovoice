@@ -85,6 +85,10 @@ class AppViewModelTest {
                     override val simpleMode = stored
 
                     override suspend fun setSimpleMode(enabled: Boolean) = stored.emit(enabled)
+
+                    override val senderName = kotlinx.coroutines.flow.flowOf("")
+
+                    override suspend fun setSenderName(name: String) = Unit
                 }
             store.save(Pairing(address, "t".repeat(64)))
             val viewModel = AppViewModel(store, slow)

@@ -4,10 +4,12 @@ import dev.vizyovoice.contracts.Api
 import dev.vizyovoice.contracts.AppDto
 import dev.vizyovoice.contracts.CommandDto
 import dev.vizyovoice.contracts.CommandRequest
+import dev.vizyovoice.contracts.DisplayMessageRequest
 import dev.vizyovoice.contracts.ErrorDto
 import dev.vizyovoice.contracts.FeedbackDto
 import dev.vizyovoice.contracts.MacroDto
 import dev.vizyovoice.contracts.MediaActionDto
+import dev.vizyovoice.contracts.RoutineDto
 import dev.vizyovoice.contracts.StatusDto
 import dev.vizyovoice.contracts.UtteranceRequest
 import dev.vizyovoice.domain.model.Command
@@ -155,6 +157,80 @@ class RoutesTest {
     fun `unknown route is 404`() =
         withApp {
             jsonClient().get("/v1/nope").status shouldBe HttpStatusCode.NotFound
+        }
+
+    @Test
+    fun `a message and a photo go to the screen`() =
+        withApp {
+            val client = jsonClient()
+            val message =
+                client.post(Api.DISPLAY_MESSAGE) {
+                    contentType(ContentType.Application.Json)
+                    setBody(DisplayMessageRequest("Papa", "À table !"))
+                }
+            message.status shouldBe HttpStatusCode.OK
+            message.body<FeedbackDto>().success shouldBe true
+            val photo =
+                client.post("${Api.DISPLAY_PHOTO}?from=Sarah&caption=La%20plage") {
+                    contentType(ContentType.Image.PNG)
+                    setBody(byteArrayOf(1, 2, 3))
+                }
+            photo.status shouldBe HttpStatusCode.OK
+            fakes.shownOnScreen shouldBe listOf("message Papa: À table !", "photo Sarah: La plage (3 B)")
+        }
+
+    @Test
+    fun `refused sends are 422, a non-image body is 415`() =
+        withApp {
+            val client = jsonClient()
+            val blank =
+                client.post(Api.DISPLAY_MESSAGE) {
+                    contentType(ContentType.Application.Json)
+                    setBody(DisplayMessageRequest("Papa", " "))
+                }
+            blank.status shouldBe HttpStatusCode.UnprocessableEntity
+            blank.body<FeedbackDto>().errorCode shouldBe "message_blank"
+            val text =
+                client.post("${Api.DISPLAY_PHOTO}?from=Papa") {
+                    contentType(ContentType.Text.Plain)
+                    setBody("hello")
+                }
+            text.status shouldBe HttpStatusCode.UnsupportedMediaType
+            text.body<ErrorDto>().code shouldBe "unsupported_media_type"
+            fakes.shownOnScreen shouldBe emptyList()
+        }
+
+    @Test
+    fun `routines are listed, saved with their days, refused with 422, and deleted`() =
+        withApp {
+            val client = jsonClient()
+            val friday =
+                RoutineDto("mode film", 20 * 60 + 30, listOf(CommandDto.RunMacro("mode film")), days = listOf("FRIDAY", "SATURDAY"))
+            val created =
+                client.post(Api.ROUTINES) {
+                    contentType(ContentType.Application.Json)
+                    setBody(friday)
+                }
+            created.status shouldBe HttpStatusCode.Created
+            created.body<RoutineDto>() shouldBe friday
+            client.get(Api.ROUTINES).body<List<RoutineDto>>() shouldBe listOf(friday)
+
+            val late =
+                client.post(Api.ROUTINES) {
+                    contentType(ContentType.Application.Json)
+                    setBody(friday.copy(minuteOfDay = 2000))
+                }
+            late.status shouldBe HttpStatusCode.UnprocessableEntity
+            late.body<ErrorDto>().code shouldBe "routine_time_invalid"
+            val badDay =
+                client.post(Api.ROUTINES) {
+                    contentType(ContentType.Application.Json)
+                    setBody(friday.copy(days = listOf("VENDREDI")))
+                }
+            badDay.status shouldBe HttpStatusCode.BadRequest
+
+            client.delete("${Api.ROUTINES}/mode film").status shouldBe HttpStatusCode.NoContent
+            client.delete("${Api.ROUTINES}/mode film").status shouldBe HttpStatusCode.NotFound
         }
 }
 

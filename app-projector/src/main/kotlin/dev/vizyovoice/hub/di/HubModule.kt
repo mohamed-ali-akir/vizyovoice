@@ -6,6 +6,7 @@ import dev.vizyovoice.adapters.android.AndroidAppLauncher
 import dev.vizyovoice.adapters.android.AndroidDebugBridge
 import dev.vizyovoice.adapters.android.AndroidMedia
 import dev.vizyovoice.adapters.android.AndroidOverlay
+import dev.vizyovoice.adapters.android.AndroidScreen
 import dev.vizyovoice.adapters.android.AndroidVolume
 import dev.vizyovoice.adapters.android.AndroidWavPlayer
 import dev.vizyovoice.adapters.http.HttpDependencies
@@ -24,8 +25,10 @@ import dev.vizyovoice.domain.port.inbound.ExecuteCommand
 import dev.vizyovoice.domain.port.inbound.GetStatus
 import dev.vizyovoice.domain.port.inbound.HandleUtterance
 import dev.vizyovoice.domain.port.inbound.ManageMacros
+import dev.vizyovoice.domain.port.inbound.ManageRoutines
 import dev.vizyovoice.domain.port.inbound.ObserveFeedback
 import dev.vizyovoice.domain.port.inbound.PairDevice
+import dev.vizyovoice.domain.port.inbound.ShowOnScreen
 import dev.vizyovoice.domain.port.outbound.AppLauncherPort
 import dev.vizyovoice.domain.port.outbound.Clock
 import dev.vizyovoice.domain.port.outbound.DebugBridgePort
@@ -33,6 +36,7 @@ import dev.vizyovoice.domain.port.outbound.InterpreterPort
 import dev.vizyovoice.domain.port.outbound.MediaPort
 import dev.vizyovoice.domain.port.outbound.OverlayPort
 import dev.vizyovoice.domain.port.outbound.PrayerTimesPort
+import dev.vizyovoice.domain.port.outbound.ScreenPort
 import dev.vizyovoice.domain.port.outbound.SecretGenerator
 import dev.vizyovoice.domain.port.outbound.SpeechPort
 import dev.vizyovoice.domain.port.outbound.StoragePort
@@ -52,9 +56,12 @@ import dev.vizyovoice.domain.service.FeedbackHub
 import dev.vizyovoice.domain.service.GetStatusService
 import dev.vizyovoice.domain.service.HandleUtteranceService
 import dev.vizyovoice.domain.service.ManageMacrosService
+import dev.vizyovoice.domain.service.ManageRoutinesService
 import dev.vizyovoice.domain.service.PairDeviceService
 import dev.vizyovoice.domain.service.PrayerService
+import dev.vizyovoice.domain.service.RoutineScheduler
 import dev.vizyovoice.domain.service.SecureSecretGenerator
+import dev.vizyovoice.domain.service.ShowOnScreenService
 import dev.vizyovoice.hub.service.MdnsAdvertiser
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -65,6 +72,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
+import org.koin.dsl.bind
 import org.koin.dsl.module
 import java.io.File
 
@@ -91,6 +99,7 @@ fun hubModule(version: String) =
         single<AppLauncherPort> { AndroidAppLauncher(androidContext()) }
         single<MediaPort> { AndroidMedia(androidContext()) }
         single<OverlayPort> { AndroidOverlay(androidContext()) }
+        single<ScreenPort> { AndroidScreen(androidContext()) }
         speechServices()
         single<TimerPort> {
             val media = get<MediaPort>()
@@ -125,10 +134,11 @@ fun hubModule(version: String) =
         singleOf(::ExecuteCommandService) { bind<ExecuteCommand>() }
         singleOf(::ManageMacrosService) { bind<ManageMacros>() }
         singleOf(::PairDeviceService) { bind<PairDevice>() }
+        singleOf(::ShowOnScreenService) { bind<ShowOnScreen>() }
         single<GetStatus> { GetStatusService(version, get(), get(), get(), get()) }
 
         // Inbound adapter
-        single { HttpDependencies(get(), get(), get(), get(), get(), pairDevice = get()) }
+        single { HttpDependencies(get(), get(), get(), get(), get(), pairDevice = get(), showOnScreen = get(), manageRoutines = get()) }
         single { VizyoHttpServer(get(), HttpSecurity.standard(get())) }
         single { MdnsAdvertiser(androidContext()) }
     }
@@ -152,7 +162,7 @@ private fun Module.speechServices() {
     }
 }
 
-/** Wave 2 assistant: network ADB guard, prayer times. */
+/** Wave 2 assistant: network ADB guard, prayer times, routines and reminders. */
 private fun Module.assistantServices() {
     single<DebugBridgePort> { AndroidDebugBridge(androidContext()) }
     single {
@@ -168,5 +178,7 @@ private fun Module.assistantServices() {
         DebugBridgeGuard(get(), get(), get()) { settings.settings.first().debugAutoOffMinutes }
     }
     singleOf(::PrayerService)
-    single<AssistantActions> { AssistantActions.of(get<DebugBridgeGuard>(), get<PrayerService>()) }
+    single { ManageRoutinesService(get(), get(), get()) } bind ManageRoutines::class
+    singleOf(::RoutineScheduler)
+    single<AssistantActions> { AssistantActions.of(get<DebugBridgeGuard>(), get<PrayerService>(), get<ManageRoutinesService>()) }
 }

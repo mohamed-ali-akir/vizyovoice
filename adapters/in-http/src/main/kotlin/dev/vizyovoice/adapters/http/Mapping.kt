@@ -7,6 +7,7 @@ import dev.vizyovoice.contracts.InfoTopicDto
 import dev.vizyovoice.contracts.MacroDto
 import dev.vizyovoice.contracts.MediaActionDto
 import dev.vizyovoice.contracts.PrayerDto
+import dev.vizyovoice.contracts.RoutineDto
 import dev.vizyovoice.contracts.StatusDto
 import dev.vizyovoice.domain.error.DomainError
 import dev.vizyovoice.domain.model.Command
@@ -17,7 +18,10 @@ import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.model.Prayer
+import dev.vizyovoice.domain.model.Routine
 import io.ktor.server.plugins.BadRequestException
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 /** Explicit wire ↔ domain mapping: the domain never sees a DTO, the wire never sees a domain type. */
 internal fun AppDto.toDomain(): KnownApp =
@@ -71,6 +75,7 @@ internal fun CommandDto.toDomain(): Command =
         is CommandDto.SleepTimer -> Command.SleepTimer(minutes)
         is CommandDto.ShowMessage -> Command.ShowMessage(text)
         is CommandDto.Announce -> Command.Announce(text)
+        is CommandDto.Remind -> Command.Remind(minuteOfDay, text, daily)
         is CommandDto.RunMacro -> Command.RunMacro(name)
         is CommandDto.SeekTo -> Command.SeekTo(seconds)
         is CommandDto.SeekBy -> Command.SeekBy(seconds)
@@ -91,6 +96,7 @@ internal fun Command.toDto(): CommandDto =
         is Command.SleepTimer -> CommandDto.SleepTimer(minutes)
         is Command.ShowMessage -> CommandDto.ShowMessage(text)
         is Command.Announce -> CommandDto.Announce(text)
+        is Command.Remind -> CommandDto.Remind(minuteOfDay, text, daily)
         is Command.RunMacro -> CommandDto.RunMacro(name)
         is Command.SeekTo -> CommandDto.SeekTo(seconds)
         is Command.SeekBy -> CommandDto.SeekBy(seconds)
@@ -118,3 +124,17 @@ internal fun HubStatus.toDto(): StatusDto =
 internal fun Macro.toDto(): MacroDto = MacroDto(name, commands.map { it.toDto() })
 
 internal fun MacroDto.toDomain(): Macro = Macro(name, commands.map { it.toDomain() })
+
+internal fun Routine.toDto(): RoutineDto =
+    RoutineDto(name, minuteOfDay, commands.map { it.toDto() }, days.sorted().map { it.name }, once, date?.toString())
+
+/** An unknown day name is the client's mistake: 400, like any unreadable body. */
+internal fun RoutineDto.toDomain(): Routine =
+    Routine(
+        name = name,
+        minuteOfDay = minuteOfDay,
+        commands = commands.map { it.toDomain() },
+        days = days.map { day -> DayOfWeek.entries.firstOrNull { it.name == day } ?: throw BadRequestException("unknown day") }.toSet(),
+        once = once,
+        date = date?.let { runCatching { LocalDate.parse(it) }.getOrNull() ?: throw BadRequestException("bad date") },
+    )

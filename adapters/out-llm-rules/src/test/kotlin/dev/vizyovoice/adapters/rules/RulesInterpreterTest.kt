@@ -184,6 +184,54 @@ class RulesInterpreterTest {
     }
 
     @Test
+    fun `spoken reminders keep the user's words and understand French times`() {
+        commandsOf("Rappelle-moi à 18 h 30 de sortir le linge") shouldBe listOf(Command.Remind(18 * 60 + 30, "sortir le linge"))
+        commandsOf("rappelle moi a 18h de sortir le linge") shouldBe listOf(Command.Remind(18 * 60, "sortir le linge"))
+        commandsOf("rappelle à tout le monde à vingt et une heures que demain il y a école") shouldBe
+            listOf(Command.Remind(21 * 60, "demain il y a école"))
+        commandsOf("Tous les jours à 7 h rappelle-moi de prendre mes médicaments") shouldBe
+            listOf(Command.Remind(7 * 60, "prendre mes médicaments", daily = true))
+        commandsOf("rappelle-moi chaque soir à 21 h 15 d'éteindre le four") shouldBe
+            listOf(Command.Remind(21 * 60 + 15, "éteindre le four", daily = true))
+        commandsOf("rappelle-moi de sortir le linge à six heures du soir") shouldBe listOf(Command.Remind(18 * 60, "sortir le linge"))
+        commandsOf("rappelle-moi à dix huit heures trente d'appeler mamie") shouldBe
+            listOf(Command.Remind(18 * 60 + 30, "appeler mamie"))
+        commandsOf("rappelle-moi à 7 h et demie de partir") shouldBe listOf(Command.Remind(7 * 60 + 30, "partir"))
+        commandsOf("rappelle-moi à 7 h moins le quart de partir") shouldBe listOf(Command.Remind(6 * 60 + 45, "partir"))
+        commandsOf("rappelle-moi à midi de manger") shouldBe listOf(Command.Remind(12 * 60, "manger"))
+        commandsOf("rappelle-moi à minuit et demie de dormir") shouldBe listOf(Command.Remind(30, "dormir"))
+    }
+
+    @Test
+    fun `a reminder without a valid time is not guessed`() {
+        interpret("rappelle-moi à 25 h de dormir").shouldBeInstanceOf<Interpretation.NotUnderstood>()
+        interpret("rappelle-moi de sortir le linge").shouldBeInstanceOf<Interpretation.NotUnderstood>()
+        // Day words would be silently ignored: refused rather than set for the wrong day.
+        interpret("rappelle-moi de sortir le linge demain à 8 h").shouldBeInstanceOf<Interpretation.NotUnderstood>()
+        interpret("rappelle-moi à 8 h vendredi d'appeler mamie").shouldBeInstanceOf<Interpretation.NotUnderstood>()
+    }
+
+    @Test
+    fun `evening words, quarter hours, one o'clock and minutes to the hour`() {
+        commandsOf("tous les soirs à 8 h rappelle-moi de fermer les volets") shouldBe
+            listOf(Command.Remind(20 * 60, "fermer les volets", daily = true))
+        commandsOf("rappelle-moi ce soir à 8 h de fermer les volets") shouldBe listOf(Command.Remind(20 * 60, "fermer les volets"))
+        commandsOf("rappelle-moi à 8 h ce soir de fermer les volets") shouldBe listOf(Command.Remind(20 * 60, "fermer les volets"))
+        commandsOf("rappelle-moi à 7 h et quart de partir") shouldBe listOf(Command.Remind(7 * 60 + 15, "partir"))
+        commandsOf("rappelle-moi à une heure de manger") shouldBe listOf(Command.Remind(60, "manger"))
+        commandsOf("rappelle-moi à 6 h moins 10 de partir") shouldBe listOf(Command.Remind(5 * 60 + 50, "partir"))
+    }
+
+    @Test
+    fun `a reminder keeps its own "et" and commas`() {
+        commandsOf("rappelle-moi à 18 h d'acheter du pain et du lait") shouldBe
+            listOf(Command.Remind(18 * 60, "acheter du pain et du lait"))
+        commandsOf("Rappelle-moi à 18 h : pain, lait, œufs") shouldBe listOf(Command.Remind(18 * 60, "pain, lait, œufs"))
+        // Two real commands are still two commands.
+        commandsOf("pause et lance youtube") shouldBe listOf(Media(MediaAction.PAUSE), LaunchApp(KnownApp.YOUTUBE))
+    }
+
+    @Test
     fun `a dot ends a clause, except before a web suffix`() {
         commandsOf("pause.lance youtube") shouldBe listOf(Media(MediaAction.PAUSE), LaunchApp(KnownApp.YOUTUBE))
         commandsOf("Pause. Lance YouTube") shouldBe listOf(Media(MediaAction.PAUSE), LaunchApp(KnownApp.YOUTUBE))

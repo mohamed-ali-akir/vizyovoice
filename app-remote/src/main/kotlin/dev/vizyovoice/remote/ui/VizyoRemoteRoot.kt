@@ -17,11 +17,20 @@ import dev.vizyovoice.remote.ui.pairing.PairingScreen
 import dev.vizyovoice.remote.ui.pairing.PairingViewModel
 import dev.vizyovoice.remote.ui.remote.RemoteScreen
 import dev.vizyovoice.remote.ui.remote.RemoteViewModel
+import dev.vizyovoice.remote.ui.routines.RoutinesScreen
+import dev.vizyovoice.remote.ui.routines.RoutinesViewModel
 import dev.vizyovoice.remote.ui.settings.SettingsScreen
+import dev.vizyovoice.remote.ui.share.ShareScreen
+import dev.vizyovoice.remote.ui.share.ShareViewModel
+import dev.vizyovoice.remote.ui.share.Shared
 
 /** Entry point of the UI: picks the screen from the [AppViewModel] state. */
 @Composable
-fun VizyoRemoteRoot(container: AppContainer) {
+fun VizyoRemoteRoot(
+    container: AppContainer,
+    shared: Shared? = null,
+    onShareDone: () -> Unit = {},
+) {
     val app: AppViewModel = viewModel { AppViewModel(container.store, container.preferences) }
     val screen by app.screen.collectAsStateWithLifecycle()
     val simple = app.simpleMode.collectAsStateWithLifecycle().value == true
@@ -40,33 +49,58 @@ fun VizyoRemoteRoot(container: AppContainer) {
         }
 
         is Screen.Paired -> {
-            if (current.destination != Destination.Remote) BackHandler(onBack = app::back)
-            when (current.destination) {
-                Destination.Remote -> {
-                    val remote: RemoteViewModel = viewModel { RemoteViewModel(container.apiClient, app::onUnauthorized) }
-                    RemoteScreen(
-                        viewModel = remote,
-                        simple = simple,
-                        onOpenMacros = { app.open(Destination.Macros) },
-                        onOpenSettings = { app.open(Destination.Settings) },
-                    )
-                }
-
-                Destination.Macros -> {
-                    val macros: MacrosViewModel = viewModel { MacrosViewModel(container.apiClient, app::onUnauthorized) }
-                    MacrosScreen(viewModel = macros, onBack = app::back)
-                }
-
-                Destination.Settings -> {
-                    SettingsScreen(
-                        address = current.address,
-                        simple = simple,
-                        onSimpleChange = app::setSimpleMode,
-                        onForget = app::forgetProjector,
-                        onBack = app::back,
-                    )
-                }
+            if (shared != null) {
+                val share: ShareViewModel =
+                    viewModel(key = shared.toString()) {
+                        ShareViewModel(shared, container.apiClient, container.preferences, container.photos, app::onUnauthorized)
+                    }
+                BackHandler(onBack = onShareDone)
+                ShareScreen(viewModel = share, onDone = onShareDone)
+            } else {
+                PairedContent(current, container, app, simple)
             }
+        }
+    }
+}
+
+@Composable
+private fun PairedContent(
+    current: Screen.Paired,
+    container: AppContainer,
+    app: AppViewModel,
+    simple: Boolean,
+) {
+    if (current.destination != Destination.Remote) BackHandler(onBack = app::back)
+    when (current.destination) {
+        Destination.Remote -> {
+            val remote: RemoteViewModel = viewModel { RemoteViewModel(container.apiClient, app::onUnauthorized) }
+            RemoteScreen(
+                viewModel = remote,
+                simple = simple,
+                onOpenMacros = { app.open(Destination.Macros) },
+                onOpenRoutines = { app.open(Destination.Routines) },
+                onOpenSettings = { app.open(Destination.Settings) },
+            )
+        }
+
+        Destination.Macros -> {
+            val macros: MacrosViewModel = viewModel { MacrosViewModel(container.apiClient, app::onUnauthorized) }
+            MacrosScreen(viewModel = macros, onBack = app::back)
+        }
+
+        Destination.Routines -> {
+            val routines: RoutinesViewModel = viewModel { RoutinesViewModel(container.apiClient, app::onUnauthorized) }
+            RoutinesScreen(viewModel = routines, onBack = app::back)
+        }
+
+        Destination.Settings -> {
+            SettingsScreen(
+                address = current.address,
+                simple = simple,
+                onSimpleChange = app::setSimpleMode,
+                onForget = app::forgetProjector,
+                onBack = app::back,
+            )
         }
     }
 }
