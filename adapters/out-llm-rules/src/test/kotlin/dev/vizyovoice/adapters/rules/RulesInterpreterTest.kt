@@ -251,10 +251,25 @@ class RulesInterpreterTest {
         commandsOf("cherche les quatre saisons") shouldBe listOf(Command.FindVideos("les quatre saisons"))
     }
 
+    /**
+     * Free phrasings the rules must leave to the LLM. With rules first (ExactFirstInterpreter), a too broad new rule
+     * would silently take them over and run the wrong command: add here any phrase the model is meant to read.
+     */
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = ["appuie sur pause", "appuie sur lecture", "choisis un dessin animé", "clique sur la"])
-    fun `playback words and choices are not clicks on a label`(text: String) {
-        (interpret(text) as? Interpretation.Understood)?.commands?.none { it is Command.ClickText } ?: true shouldBe true
+    @ValueSource(
+        strings = [
+            "on se regarde des vidéos de chats",
+            "c'est un peu trop fort",
+            "appuie sur pause",
+            "appuie sur lecture",
+            "choisis un dessin animé",
+            "va tout en bas",
+            "clique sur la",
+            "mets-nous un truc sympa",
+        ],
+    )
+    fun `free phrasings are left to the LLM`(text: String) {
+        interpret(text).shouldBeInstanceOf<Interpretation.NotUnderstood>()
     }
 
     companion object {

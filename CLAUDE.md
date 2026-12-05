@@ -28,3 +28,5 @@
 - Les modules JVM ciblent Java 17 (consommés par Android) même si le JDK est 21.
 - Le jeton d'appairage ne doit jamais apparaître dans un log.
 - Tests JUnit 5 en expression (`fun x() = runBlocking { … }`) : typer `: Unit`, sinon JUnit ignore le test sans rien dire.
+- Script qui modifie des fichiers (Python, sed) : vérifier que chaque texte visé existe (`assert`), sinon échouer. ktlint réécrit le code (`${X}` → `$X`, retours à la ligne) et un remplacement raté passe inaperçu.
+- Nouvelle règle en français : lancer le test « free phrasings are left to the LLM » ; une règle trop large prend des phrases destinées au LLM.
