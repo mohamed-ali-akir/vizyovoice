@@ -134,6 +134,12 @@ sealed interface CommandDto {
     ) : CommandDto
 
     @Serializable
+    @SerialName("announce")
+    data class Announce(
+        val text: String,
+    ) : CommandDto
+
+    @Serializable
     @SerialName("run_macro")
     data class RunMacro(
         val name: String,

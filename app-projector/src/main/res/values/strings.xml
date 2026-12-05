@@ -25,6 +25,7 @@
     <string name="settings_title">Réglages de l\'IA locale</string>
     <string name="settings_url">Adresse d\'Ollama</string>
     <string name="settings_model">Modèle</string>
+    <string name="settings_voice">Voix sur le PC (Piper, vide = sans voix)</string>
     <string name="settings_mosque">Mosquée Mawaqit (identifiant ou adresse de sa page)</string>
     <string name="settings_test">Tester la connexion</string>
     <string name="settings_save">Enregistrer</string>

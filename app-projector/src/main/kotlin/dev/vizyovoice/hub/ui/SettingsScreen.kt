@@ -42,6 +42,7 @@ internal fun SettingsScreen(
     var url by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
     var mosque by remember { mutableStateOf("") }
+    var voice by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<Pair<Int, Color>?>(null) }
     val scope = rememberCoroutineScope()
     BackHandler(onBack = onBack)
@@ -50,6 +51,7 @@ internal fun SettingsScreen(
         url = current.ollamaUrl
         model = current.model
         mosque = current.mawaqitSlug
+        voice = current.voiceUrl
     }
     val fieldColors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
 
@@ -82,19 +84,32 @@ internal fun SettingsScreen(
             colors = fieldColors,
             modifier = Modifier.width(560.dp),
         )
+        OutlinedTextField(
+            value = voice,
+            onValueChange = { voice = it.trim() },
+            label = { androidx.compose.material3.Text(stringResource(R.string.settings_voice)) },
+            singleLine = true,
+            colors = fieldColors,
+            modifier = Modifier.width(560.dp),
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             // Saves a valid address, then runs [check] (warm-up or probe) and shows its result.
             fun saveThen(check: suspend () -> Boolean) {
                 val normalized = OllamaUrl.normalize(url)
-                if (normalized == null) {
+                // A blank voice address turns speech off; anything else must be a valid address too.
+                val voiceUrl = if (voice.isBlank()) "" else OllamaUrl.normalize(voice)
+                if (normalized == null || voiceUrl == null) {
                     message = R.string.settings_invalid_url to HubColors.Error
                     return
                 }
                 url = normalized
+                voice = voiceUrl
                 scope.launch {
                     val current = store.settings.first()
                     val slug = mosque.ifBlank { HubSettings.DEFAULT_MAWAQIT_SLUG }
-                    store.saveSettings(current.copy(ollamaUrl = normalized, model = model.trim(), mawaqitSlug = slug))
+                    store.saveSettings(
+                        current.copy(ollamaUrl = normalized, model = model.trim(), mawaqitSlug = slug, voiceUrl = voiceUrl),
+                    )
                     message = R.string.settings_saved to HubColors.Soft
                     message = if (check()) R.string.settings_online to HubColors.Ok else R.string.settings_offline to HubColors.Error
                 }

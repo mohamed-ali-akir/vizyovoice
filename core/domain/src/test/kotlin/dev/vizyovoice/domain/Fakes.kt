@@ -129,6 +129,14 @@ class FakeOverlay : OverlayPort {
     }
 }
 
+class FakeSpeech : dev.vizyovoice.domain.port.outbound.SpeechPort {
+    val said = mutableListOf<String>()
+
+    override fun say(text: String) {
+        said += text
+    }
+}
+
 class InMemoryStorage : StoragePort {
     var failReads = 0
     var failWrites = false

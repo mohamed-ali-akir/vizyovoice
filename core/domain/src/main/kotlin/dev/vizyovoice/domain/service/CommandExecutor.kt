@@ -116,8 +116,9 @@ class CommandExecutor(
                 done(safely(false) { timer.schedule(command.minutes) }, "Mise en veille dans ${command.minutes} min", command)
             }
 
-            is Command.ShowMessage -> {
-                Step.Done(command.text.trim())
+            // Both only put text on screen here; the feedback hub also says an announcement aloud.
+            is Command.ShowMessage, is Command.Announce -> {
+                Step.Done(command.onScreenText())
             }
 
             is Command.RunMacro -> {
@@ -244,6 +245,13 @@ internal fun MediaAction.phrase(): String =
         MediaAction.SEEK_BACK -> "Retour en arrière"
     }
 
+private fun Command.onScreenText(): String =
+    when (this) {
+        is Command.ShowMessage -> text.trim()
+        is Command.Announce -> text.trim()
+        else -> ""
+    }
+
 internal fun Command.describe(): String =
     when (this) {
         is Command.SetVolume, is Command.AdjustVolume -> "volume"
@@ -253,6 +261,7 @@ internal fun Command.describe(): String =
         is Command.Media -> action.phrase().lowercase()
         is Command.SleepTimer -> "minuteur de veille"
         is Command.ShowMessage -> "message"
+        is Command.Announce -> "annonce"
         is Command.RunMacro -> "macro « $name »"
         is Command.SeekTo, is Command.SeekBy -> "déplacement dans la vidéo (aucune vidéo en lecture ?)"
         is Command.DisableDebugging -> "coupure du débogage ADB"

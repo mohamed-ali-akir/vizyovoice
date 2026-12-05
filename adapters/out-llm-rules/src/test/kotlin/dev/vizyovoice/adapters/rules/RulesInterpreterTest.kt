@@ -176,6 +176,14 @@ class RulesInterpreterTest {
     }
 
     @Test
+    fun `announcements keep the user's own words`() {
+        commandsOf("Dis à tout le monde que le dîner est prêt") shouldBe listOf(Command.Announce("le dîner est prêt"))
+        commandsOf("annonce qu'on part dans 10 minutes") shouldBe listOf(Command.Announce("on part dans 10 minutes"))
+        commandsOf("préviens la famille que Papa arrive") shouldBe listOf(Command.Announce("Papa arrive"))
+        commandsOf("affiche bonne nuit") shouldBe listOf(ShowMessage("bonne nuit"))
+    }
+
+    @Test
     fun `a dot ends a clause, except before a web suffix`() {
         commandsOf("pause.lance youtube") shouldBe listOf(Media(MediaAction.PAUSE), LaunchApp(KnownApp.YOUTUBE))
         commandsOf("Pause. Lance YouTube") shouldBe listOf(Media(MediaAction.PAUSE), LaunchApp(KnownApp.YOUTUBE))

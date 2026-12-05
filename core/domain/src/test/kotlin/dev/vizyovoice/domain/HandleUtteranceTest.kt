@@ -32,7 +32,8 @@ class HandleUtteranceTest {
     private val storage = InMemoryStorage()
     private val interpreter = FakeInterpreter(Interpretation.NotUnderstood())
     private val validator = CommandValidator()
-    private val hub = FeedbackHub(overlay)
+    private val speech = FakeSpeech()
+    private val hub = FeedbackHub(overlay, speech)
     private val available = AvailableActionsProvider(launcher, storage)
     private val pipeline =
         CommandPipeline(storage, validator, CommandExecutor(volume, launcher, media, timer, storage, validator, FakeVideoFinder()), hub)
@@ -338,5 +339,22 @@ class HandleUtteranceTest {
             b.await()
             volume.current shouldBe 90
             log.calls shouldContainExactly listOf("volume:60", "volume:70", "volume:80", "volume:90")
+        }
+
+    @Test
+    fun `announcements are shown and said aloud, other actions are only shown`(): Unit =
+        runTest {
+            understood(Command.Announce("  Le dîner est prêt "))
+            handle("dis à tout le monde que le dîner est prêt").message shouldBe "Le dîner est prêt"
+            overlay.shown.last() shouldBe "Le dîner est prêt"
+            speech.said shouldBe listOf("Le dîner est prêt")
+
+            understood(Command.SetVolume(30))
+            handle("mets le son à 30")
+            speech.said.size shouldBe 1
+
+            understood(Command.Announce(" "))
+            handle("annonce").success shouldBe false
+            speech.said.size shouldBe 1
         }
 }

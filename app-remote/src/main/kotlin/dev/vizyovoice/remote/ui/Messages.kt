@@ -93,6 +93,10 @@ fun CommandDto.describe(): UiText =
             UiText.Res(R.string.command_show_message, listOf(text))
         }
 
+        is CommandDto.Announce -> {
+            UiText.Res(R.string.command_announce, listOf(text))
+        }
+
         is CommandDto.RunMacro -> {
             UiText.Res(R.string.command_run_macro, listOf(name))
         }

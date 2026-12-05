@@ -28,6 +28,7 @@ class RulesInterpreter : InterpreterPort {
             LaunchAppRule,
             SearchRule,
             InfoRule,
+            AnnounceRule,
             ShowMessageRule,
             ModeRule,
         )

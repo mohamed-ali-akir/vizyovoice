@@ -76,6 +76,12 @@ internal sealed interface StoredCommand {
     ) : StoredCommand
 
     @Serializable
+    @SerialName("announce")
+    data class Announce(
+        val text: String,
+    ) : StoredCommand
+
+    @Serializable
     @SerialName("run_macro")
     data class RunMacro(
         val name: String,
@@ -122,6 +128,7 @@ internal fun Command.toStored(): StoredCommand =
         is Command.Media -> StoredCommand.Media(action.name)
         is Command.SleepTimer -> StoredCommand.SleepTimer(minutes)
         is Command.ShowMessage -> StoredCommand.ShowMessage(text)
+        is Command.Announce -> StoredCommand.Announce(text)
         is Command.RunMacro -> StoredCommand.RunMacro(name)
         is Command.SeekTo -> StoredCommand.SeekTo(seconds)
         is Command.SeekBy -> StoredCommand.SeekBy(seconds)
@@ -141,6 +148,7 @@ internal fun StoredCommand.toDomain(): Command? =
         is StoredCommand.Media -> MediaAction.entries.firstOrNull { it.name == action }?.let { Command.Media(it) }
         is StoredCommand.SleepTimer -> Command.SleepTimer(minutes)
         is StoredCommand.ShowMessage -> Command.ShowMessage(text)
+        is StoredCommand.Announce -> Command.Announce(text)
         is StoredCommand.RunMacro -> Command.RunMacro(name)
         is StoredCommand.SeekTo -> Command.SeekTo(seconds)
         is StoredCommand.SeekBy -> Command.SeekBy(seconds)

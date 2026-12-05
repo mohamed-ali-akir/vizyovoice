@@ -7,6 +7,7 @@ import dev.vizyovoice.adapters.android.AndroidDebugBridge
 import dev.vizyovoice.adapters.android.AndroidMedia
 import dev.vizyovoice.adapters.android.AndroidOverlay
 import dev.vizyovoice.adapters.android.AndroidVolume
+import dev.vizyovoice.adapters.android.AndroidWavPlayer
 import dev.vizyovoice.adapters.http.HttpDependencies
 import dev.vizyovoice.adapters.http.HttpSecurity
 import dev.vizyovoice.adapters.http.VizyoHttpServer
@@ -16,6 +17,7 @@ import dev.vizyovoice.adapters.ollama.OllamaInterpreter
 import dev.vizyovoice.adapters.rules.RulesInterpreter
 import dev.vizyovoice.adapters.storage.DataStoreStorage
 import dev.vizyovoice.adapters.storage.SettingsStore
+import dev.vizyovoice.adapters.voice.PiperSpeech
 import dev.vizyovoice.adapters.youtube.YouTubeVideoFinder
 import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.port.inbound.ExecuteCommand
@@ -32,6 +34,7 @@ import dev.vizyovoice.domain.port.outbound.MediaPort
 import dev.vizyovoice.domain.port.outbound.OverlayPort
 import dev.vizyovoice.domain.port.outbound.PrayerTimesPort
 import dev.vizyovoice.domain.port.outbound.SecretGenerator
+import dev.vizyovoice.domain.port.outbound.SpeechPort
 import dev.vizyovoice.domain.port.outbound.StoragePort
 import dev.vizyovoice.domain.port.outbound.TimerPort
 import dev.vizyovoice.domain.port.outbound.VideoFinderPort
@@ -88,6 +91,7 @@ fun hubModule(version: String) =
         single<AppLauncherPort> { AndroidAppLauncher(androidContext()) }
         single<MediaPort> { AndroidMedia(androidContext()) }
         single<OverlayPort> { AndroidOverlay(androidContext()) }
+        speechServices()
         single<TimerPort> {
             val media = get<MediaPort>()
             AccessibilitySleepTimer(scope = get(), beforeLock = { media.send(MediaAction.PAUSE) })
@@ -113,7 +117,8 @@ fun hubModule(version: String) =
         assistantServices()
         singleOf(::CommandValidator)
         singleOf(::CommandExecutor)
-        singleOf(::FeedbackHub) { bind<ObserveFeedback>() }
+        single { FeedbackHub(get(), get<SpeechPort>()) }
+        single<ObserveFeedback> { get<FeedbackHub>() }
         singleOf(::AvailableActionsProvider)
         singleOf(::CommandPipeline)
         singleOf(::HandleUtteranceService) { bind<HandleUtterance>() }
@@ -127,6 +132,25 @@ fun hubModule(version: String) =
         single { VizyoHttpServer(get(), HttpSecurity.standard(get())) }
         single { MdnsAdvertiser(androidContext()) }
     }
+
+/** Spoken answers and announcements: Piper on the PC, played on the projector. */
+private fun Module.speechServices() {
+    single { AndroidWavPlayer(androidContext()) }
+    single<SpeechPort> {
+        val settings = get<SettingsStore>()
+        val player = get<AndroidWavPlayer>()
+        PiperSpeech.create(
+            baseUrl = {
+                settings.settings
+                    .first()
+                    .voiceUrl
+                    .takeIf { it.isNotBlank() }
+            },
+            player = player::play,
+            scope = get(),
+        )
+    }
+}
 
 /** Wave 2 assistant: network ADB guard, prayer times. */
 private fun Module.assistantServices() {

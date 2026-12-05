@@ -99,6 +99,7 @@
     <string name="command_search">Rechercher « %1$s » sur %2$s</string>
     <string name="command_sleep_timer">Minuteur de %1$d min</string>
     <string name="command_show_message">Message « %1$s »</string>
+    <string name="command_announce">Annonce « %1$s »</string>
     <string name="command_run_macro">Macro « %1$s »</string>
     <string name="command_disable_debugging">Couper le débogage ADB</string>
     <string name="command_open_debugging">Ouvrir le débogage ADB %1$d min</string>

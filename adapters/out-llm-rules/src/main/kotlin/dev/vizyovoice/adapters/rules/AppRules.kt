@@ -85,3 +85,23 @@ internal object ShowMessageRule : ClauseRule {
             ?.get("text")
             ?.let { Command.ShowMessage(clause.original(it.range)) }
 }
+
+/** "dis à tout le monde que le dîner est prêt", "annonce que…", "préviens la famille que…" → said aloud and shown. */
+internal object AnnounceRule : ClauseRule {
+    private const val EVERYONE = "(?:a )?(?:tout le monde|toute la famille|la famille|tous|toute la maison)"
+    private val PATTERN =
+        Regex(
+            "(?:(?:dis|dites|dire) $EVERYONE|(?:annonce|annoncer)(?: $EVERYONE)?|(?:previens|prevenir) $EVERYONE)" +
+                " (?:que |qu )?(?<text>.+)",
+        )
+
+    override fun parse(
+        clause: Clause,
+        available: AvailableActions,
+    ): Command? =
+        PATTERN
+            .matchEntire(clause.keys)
+            ?.groups
+            ?.get("text")
+            ?.let { Command.Announce(clause.original(it.range)) }
+}

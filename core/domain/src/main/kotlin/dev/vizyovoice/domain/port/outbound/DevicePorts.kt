@@ -86,6 +86,14 @@ interface OverlayPort {
     suspend fun show(text: String)
 }
 
+/**
+ * Says a French sentence aloud on the projector. Returns at once: sentences are queued and spoken in order, and
+ * one that cannot be spoken (voice server off, no network) is dropped silently, the overlay bubble stays.
+ */
+interface SpeechPort {
+    fun say(text: String)
+}
+
 interface TimerPort {
     suspend fun schedule(minutes: Int): Boolean
 }

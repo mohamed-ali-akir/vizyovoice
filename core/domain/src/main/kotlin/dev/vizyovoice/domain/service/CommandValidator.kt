@@ -94,6 +94,10 @@ class CommandValidator {
                     messageError(command.text)
                 }
 
+                is Command.Announce -> {
+                    messageError(command.text)
+                }
+
                 is Command.RunMacro -> {
                     DomainError
                         .UnknownMacro(command.name)

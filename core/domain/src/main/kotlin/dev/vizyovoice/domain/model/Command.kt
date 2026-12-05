@@ -38,6 +38,11 @@ sealed interface Command {
         val text: String,
     ) : Command
 
+    /** Message for the whole room: shown like [ShowMessage] and also said aloud ("dis à tout le monde que…"). */
+    data class Announce(
+        val text: String,
+    ) : Command
+
     /**
      * Plays one video directly on YouTube: the first result for [query], or with [latestFromChannel]
      * the latest upload of the channel named [query] ("lance la dernière vidéo de MrBeast").

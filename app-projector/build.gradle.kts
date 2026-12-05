@@ -33,6 +33,7 @@ dependencies {
     implementation(project(":adapters:out-storage"))
     implementation(project(":adapters:out-youtube"))
     implementation(project(":adapters:out-mawaqit"))
+    implementation(project(":adapters:out-voice"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
