@@ -126,7 +126,7 @@ class CommandExecutor(
             }
 
             is Command.DisableDebugging, is Command.OpenDebugging, is Command.Tell, is Command.Ask, is Command.Remind, is Command.Recite,
-            is Command.FindVideos, is Command.PickVideo, is Command.BrowseVideos,
+            is Command.FindVideos, is Command.PickVideo, is Command.BrowseVideos, is Command.Navigate, is Command.ClickText,
             -> {
                 delegate(command)
             }
@@ -182,6 +182,7 @@ class CommandExecutor(
 
     private suspend fun search(command: Command.Search): Step {
         val query = command.query.trim()
+        if (command.app in YOUTUBE_PLAYERS && !safely(true) { finder.allowsOpenSearch() }) return Step.Failed(DomainError.ChannelsOnly)
         return when (safely(SearchResult.FAILED) { launcher.search(command.app, query) }) {
             SearchResult.SEARCHED -> Step.Done("Recherche « $query » sur ${command.app.label}")
             SearchResult.LAUNCHED_ONLY -> Step.Done("${command.app.label} lancé (recherche non disponible)")
@@ -194,6 +195,18 @@ class CommandExecutor(
         val video = safely<FoundVideo?>(null) { finder.find(query, command.latestFromChannel) }
         if (video != null && safely(false) { launcher.playVideo(KnownApp.YOUTUBE, video.id) }) {
             return Step.Done("Lecture : ${video.title.trim().take(MAX_TITLE_LENGTH)}")
+        }
+        // Kid mode: YouTube's search page would show every channel.
+        if (!safely(true) { finder.allowsOpenSearch() }) {
+            return Step.Failed(
+                if (video ==
+                    null
+                ) {
+                    DomainError.ChannelsOnly
+                } else {
+                    DomainError.ExecutionFailed(command.describe())
+                },
+            )
         }
         // Nothing found, or the video would not open: the search page still beats doing nothing.
         return when (safely(SearchResult.FAILED) { launcher.search(KnownApp.YOUTUBE, query) }) {
@@ -248,6 +261,8 @@ class CommandExecutor(
     }
 
     private companion object {
+        val YOUTUBE_PLAYERS = setOf(KnownApp.YOUTUBE, KnownApp.SMARTTUBE)
+
         const val MAX_LEVEL = 100
         const val MAX_TITLE_LENGTH = 80
         const val MILLIS = 1000L
@@ -290,6 +305,8 @@ internal fun Command.describe(): String =
         is Command.FindVideos -> "recherche de vidéos"
         is Command.PickVideo -> "vidéo $number"
         is Command.BrowseVideos -> "liste de vidéos"
+        is Command.Navigate -> key.label.lowercase()
+        is Command.ClickText -> "clic sur « $text »"
     }
 
 private const val SECONDS_PER_MINUTE = 60

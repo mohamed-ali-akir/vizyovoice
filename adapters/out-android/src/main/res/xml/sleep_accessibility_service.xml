@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No event types: the service only performs the global "lock screen" action. -->
+<!-- Events are ignored: the service locks the screen and, for the voice remote, reads the window in front
+     (canRetrieveWindowContent) to move the focus and click what is written on screen. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:canRetrieveWindowContent="false"
+    android:accessibilityFlags="flagIncludeNotImportantViews|flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="true"
     android:description="@string/sleep_service_description"
     android:notificationTimeout="0" />

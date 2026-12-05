@@ -5,6 +5,7 @@ import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.InfoTopic
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.MediaAction
+import dev.vizyovoice.domain.model.NavKey
 import dev.vizyovoice.domain.model.Prayer
 
 /**
@@ -44,6 +45,8 @@ object CommandCodec {
             "find_channel" -> Command.FindVideos(argument, fromChannel = true)
             "pick_video" -> Command.PickVideo(argument.toInt())
             "browse_videos" -> Command.BrowseVideos(BrowseAction.valueOf(argument))
+            "navigate" -> argument.split(':').let { Command.Navigate(NavKey.valueOf(it[0]), it.getOrElse(1) { "1" }.toInt()) }
+            "click" -> Command.ClickText(argument)
             "recite" -> argument.split(':').map(String::toInt).let { Command.Recite(it[0], it.getOrElse(1) { 1 }) }
             "run_macro" -> Command.RunMacro(argument)
             "seek_to" -> Command.SeekTo(argument.toInt())
@@ -70,6 +73,8 @@ object CommandCodec {
             is Command.FindVideos -> "${if (command.fromChannel) "find_channel" else "find_videos"}:${command.query}"
             is Command.PickVideo -> "pick_video:${command.number}"
             is Command.BrowseVideos -> "browse_videos:${command.action.name}"
+            is Command.Navigate -> "navigate:${command.key.name}${if (command.times > 1) ":${command.times}" else ""}"
+            is Command.ClickText -> "click:${command.text}"
             is Command.Recite -> "recite:${command.surah}${if (command.fromAyah > 1) ":${command.fromAyah}" else ""}"
             is Command.RunMacro -> "run_macro:${command.name}"
             is Command.SeekTo -> "seek_to:${command.seconds}"

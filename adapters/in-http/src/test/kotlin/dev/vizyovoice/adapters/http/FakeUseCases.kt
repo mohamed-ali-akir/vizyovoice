@@ -6,8 +6,11 @@ import dev.vizyovoice.domain.error.Outcome
 import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.Feedback
 import dev.vizyovoice.domain.model.HubStatus
+import dev.vizyovoice.domain.model.KidMode
+import dev.vizyovoice.domain.model.KidModeStatus
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.Macro
+import dev.vizyovoice.domain.port.inbound.ManageKidMode
 import dev.vizyovoice.domain.port.inbound.ManageMacros
 import dev.vizyovoice.domain.port.inbound.ObserveFeedback
 import dev.vizyovoice.domain.port.inbound.ShowOnScreen
@@ -108,6 +111,21 @@ class FakeUseCases {
                     .let { Outcome.Success(it) }
         }
 
+    var kidMode = KidMode()
+
+    val manageKidMode =
+        object : ManageKidMode {
+            override suspend fun status() = KidModeStatus(kidMode, 12)
+
+            override suspend fun save(mode: KidMode): Outcome<KidModeStatus> =
+                if (mode.dailyMinutes in KidMode.MINUTES) {
+                    kidMode = mode
+                    Outcome.Success(status())
+                } else {
+                    Outcome.Failure(DomainError.KidModeInvalid("Le temps d'écran va de 15 à 600 minutes par jour."))
+                }
+        }
+
     fun dependencies() =
         HttpDependencies(
             handleUtterance = { text ->
@@ -134,7 +152,7 @@ class FakeUseCases {
             manageMacros = manageMacros,
             getStatus = { HubStatus("0.1.0", 42, setOf(KnownApp.NETFLIX, KnownApp.YOUTUBE), aiOnline = true) },
             observeFeedback = observe,
-            household = HouseholdServices(showOnScreen, manageRoutines, managePrayerAlerts),
+            household = HouseholdServices(showOnScreen, manageRoutines, managePrayerAlerts, manageKidMode),
         )
 }
 

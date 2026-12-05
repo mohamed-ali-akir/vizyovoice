@@ -3,9 +3,11 @@ package dev.vizyovoice.adapters.storage
 import dev.vizyovoice.domain.model.BrowseAction
 import dev.vizyovoice.domain.model.Command
 import dev.vizyovoice.domain.model.InfoTopic
+import dev.vizyovoice.domain.model.KidMode
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.MediaAction
+import dev.vizyovoice.domain.model.NavKey
 import dev.vizyovoice.domain.model.PairedDevice
 import dev.vizyovoice.domain.model.Prayer
 import dev.vizyovoice.domain.model.Routine
@@ -127,6 +129,19 @@ internal sealed interface StoredCommand {
     ) : StoredCommand
 
     @Serializable
+    @SerialName("navigate")
+    data class Navigate(
+        val key: String,
+        val times: Int = 1,
+    ) : StoredCommand
+
+    @Serializable
+    @SerialName("click_text")
+    data class ClickText(
+        val text: String,
+    ) : StoredCommand
+
+    @Serializable
     @SerialName("run_macro")
     data class RunMacro(
         val name: String,
@@ -192,6 +207,8 @@ internal fun Command.toStored(): StoredCommand =
         is Command.FindVideos -> StoredCommand.FindVideos(query, fromChannel)
         is Command.PickVideo -> StoredCommand.PickVideo(number)
         is Command.BrowseVideos -> StoredCommand.BrowseVideos(action.name)
+        is Command.Navigate -> StoredCommand.Navigate(key.name, times)
+        is Command.ClickText -> StoredCommand.ClickText(text)
         is Command.RunMacro -> StoredCommand.RunMacro(name)
         is Command.SeekTo -> StoredCommand.SeekTo(seconds)
         is Command.SeekBy -> StoredCommand.SeekBy(seconds)
@@ -233,6 +250,10 @@ internal fun StoredCommand.toDomain(): Command? =
 
         // An action this version does not know (stored by a newer one) drops the command, not the macro file.
         is StoredCommand.BrowseVideos -> BrowseAction.entries.firstOrNull { it.name == action }?.let(Command::BrowseVideos)
+
+        is StoredCommand.Navigate -> NavKey.entries.firstOrNull { it.name == key }?.let { Command.Navigate(it, times) }
+
+        is StoredCommand.ClickText -> Command.ClickText(text)
 
         is StoredCommand.RunMacro -> Command.RunMacro(name)
 
@@ -278,3 +299,21 @@ internal fun StoredRoutine.toDomain(): Routine? {
     if (mapped.any { it == null } || weekDays.any { it == null }) return null
     return Routine(name, minuteOfDay, mapped.filterNotNull(), weekDays.filterNotNull().toSet(), once, day)
 }
+
+@Serializable
+internal data class StoredKidMode(
+    val enabled: Boolean = false,
+    val dailyMinutes: Int = KidMode.DEFAULT_MINUTES,
+    val channels: List<String> = emptyList(),
+) {
+    fun toDomain() = KidMode(enabled, dailyMinutes, channels)
+}
+
+internal fun KidMode.toStored() = StoredKidMode(enabled, dailyMinutes, channels)
+
+/** [date] is ISO (2026-12-05). */
+@Serializable
+internal data class StoredKidUsage(
+    val date: String,
+    val minutes: Int,
+)

@@ -8,11 +8,14 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.vizyovoice.domain.model.AlertMode
+import dev.vizyovoice.domain.model.KidMode
+import dev.vizyovoice.domain.model.KidUsage
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.PairedDevice
 import dev.vizyovoice.domain.model.Prayer
 import dev.vizyovoice.domain.model.PrayerAlerts
 import dev.vizyovoice.domain.model.Routine
+import dev.vizyovoice.domain.port.outbound.KidModeStorePort
 import dev.vizyovoice.domain.port.outbound.StoragePort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -25,11 +28,13 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.time.LocalDate
 
 /** DataStore-backed storage: macros, routines, paired devices and hub settings, each as one JSON value. */
 class DataStoreStorage internal constructor(
     private val store: DataStore<Preferences>,
 ) : StoragePort,
+    KidModeStorePort,
     SettingsStore {
     override suspend fun macros(): List<Macro> = read(MACROS, macroList).mapNotNull { it.toDomain() }
 
@@ -86,6 +91,32 @@ class DataStoreStorage internal constructor(
         store.edit { it[ALERTS] = json.encodeToString(alertMap, alerts.modes.entries.associate { (k, v) -> k.name to v.name }) }
     }
 
+    override suspend fun kidMode(): KidMode =
+        store.data
+            .first()[KID_MODE]
+            ?.let { decode(StoredKidMode.serializer(), it) }
+            ?.toDomain() ?: KidMode()
+
+    override suspend fun saveKidMode(mode: KidMode) {
+        store.edit { it[KID_MODE] = json.encodeToString(StoredKidMode.serializer(), mode.toStored()) }
+    }
+
+    /** A day this version cannot read counts as no minute used. */
+    override suspend fun kidUsage(): KidUsage? =
+        store.data.first()[KID_USAGE]?.let { decode(StoredKidUsage.serializer(), it) }?.let { stored ->
+            runCatching { KidUsage(LocalDate.parse(stored.date), stored.minutes) }.getOrNull()
+        }
+
+    override suspend fun saveKidUsage(usage: KidUsage) {
+        store.edit {
+            it[KID_USAGE] =
+                json.encodeToString(
+                    StoredKidUsage.serializer(),
+                    StoredKidUsage(usage.date.toString(), usage.minutes),
+                )
+        }
+    }
+
     override val settings: Flow<HubSettings> =
         store.data
             .map { prefs -> prefs[SETTINGS]?.let { decode(HubSettings.serializer(), it) } ?: HubSettings() }
@@ -128,6 +159,8 @@ class DataStoreStorage internal constructor(
         private val ALERTS = stringPreferencesKey("prayer_alerts")
         private val alertMap = MapSerializer(String.serializer(), String.serializer())
         private val SETTINGS = stringPreferencesKey("settings")
+        private val KID_MODE = stringPreferencesKey("kid_mode")
+        private val KID_USAGE = stringPreferencesKey("kid_usage")
         private val macroList = ListSerializer(StoredMacro.serializer())
         private val deviceList = ListSerializer(StoredDevice.serializer())
         private val routineList = ListSerializer(StoredRoutine.serializer())

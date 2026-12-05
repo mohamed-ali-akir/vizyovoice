@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -26,12 +27,15 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
@@ -40,12 +44,16 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.vizyovoice.contracts.KidModeDto
 import dev.vizyovoice.contracts.RoutineDto
 import dev.vizyovoice.remote.R
 import dev.vizyovoice.remote.ui.ErrorBanner
@@ -101,6 +109,9 @@ fun RoutinesScreen(
             items(state.routines, key = { it.name }) { routine ->
                 RoutineCard(routine, onDelete = { viewModel.delete(routine.name) })
             }
+            state.kidMode?.let { kidMode ->
+                item(key = "kid-mode") { KidModeCard(kidMode, viewModel::changeKidMode) }
+            }
             if (state.alerts.isNotEmpty()) {
                 item(key = "prayer-alerts") { PrayerAlertsCard(state.alerts, viewModel::setAlert) }
             }
@@ -130,6 +141,71 @@ private fun RoutineCard(
         }
     }
 }
+
+/** Kid mode: on or off, minutes of video a day, and the YouTube channels allowed (none = all). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun KidModeCard(
+    mode: KidModeDto,
+    onChange: (KidModeDto.() -> KidModeDto) -> Unit,
+) {
+    var channel by rememberSaveable { mutableStateOf("") }
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.kid_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Switch(checked = mode.enabled, onCheckedChange = { on -> onChange { copy(enabled = on) } })
+            }
+            Text(stringResource(R.string.kid_hint), style = MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { onChange { copy(dailyMinutes = (dailyMinutes - STEP_MINUTES).coerceAtLeast(MIN_MINUTES)) } }) {
+                    Text("−$STEP_MINUTES")
+                }
+                Text(
+                    stringResource(R.string.kid_minutes, mode.usedToday, mode.dailyMinutes),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedButton(onClick = { onChange { copy(dailyMinutes = (dailyMinutes + STEP_MINUTES).coerceAtMost(MAX_MINUTES)) } }) {
+                    Text("+$STEP_MINUTES")
+                }
+            }
+            Text(stringResource(R.string.kid_channels), style = MaterialTheme.typography.labelLarge)
+            if (mode.channels.isEmpty()) Text(stringResource(R.string.kid_channels_all), style = MaterialTheme.typography.bodySmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                mode.channels.forEach { name ->
+                    InputChip(
+                        selected = false,
+                        onClick = { onChange { copy(channels = channels - name) } },
+                        label = { Text(name) },
+                        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.kid_channel_remove, name)) },
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = channel,
+                    onValueChange = { channel = it },
+                    label = { Text(stringResource(R.string.kid_channel_add_label)) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    enabled = channel.isNotBlank(),
+                    onClick = {
+                        val added = channel.trim()
+                        onChange { copy(channels = channels + added) }
+                        channel = ""
+                    },
+                ) { Text(stringResource(R.string.kid_channel_add)) }
+            }
+        }
+    }
+}
+
+private const val STEP_MINUTES = 15
+private const val MIN_MINUTES = 15
+private const val MAX_MINUTES = 600
 
 /** One row per prayer: off, discreet (silent bubble) or full (pause, full screen, spoken). */
 @OptIn(ExperimentalLayoutApi::class)

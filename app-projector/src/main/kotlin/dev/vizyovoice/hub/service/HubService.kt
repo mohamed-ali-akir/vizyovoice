@@ -17,6 +17,7 @@ import dev.vizyovoice.adapters.mawaqit.MawaqitPrayerTimes
 import dev.vizyovoice.adapters.ollama.OllamaInterpreter
 import dev.vizyovoice.contracts.Api
 import dev.vizyovoice.domain.service.DebugBridgeGuard
+import dev.vizyovoice.domain.service.KidModeService
 import dev.vizyovoice.domain.service.PrayerAlertService
 import dev.vizyovoice.domain.service.RoutineScheduler
 import dev.vizyovoice.hub.R
@@ -43,6 +44,7 @@ class HubService : Service() {
     private val prayerTimes: MawaqitPrayerTimes by inject()
     private val routines: RoutineScheduler by inject()
     private val prayerAlerts: PrayerAlertService by inject()
+    private val kidMode: KidModeService by inject()
 
     private var startJob: Job? = null
     private var tickJob: Job? = null
@@ -69,7 +71,7 @@ class HubService : Service() {
         tickJob = scope.launch { tickEveryMinute() }
     }
 
-    /** Periodic duties: network ADB watch, prayer alerts, routines and reminders. */
+    /** Periodic duties: network ADB watch, prayer alerts, kid mode screen time, routines and reminders. */
     private suspend fun tickEveryMinute() {
         while (currentCoroutineContext().isActive) {
             runCatching { debugGuard.check() }
@@ -78,6 +80,9 @@ class HubService : Service() {
             runCatching { prayerAlerts.tick(Instant.now()) }
                 .onSuccess { if (it.isNotEmpty()) Log.i(TAG, "Prayer alert: $it") }
                 .onFailure { Log.w(TAG, "Prayer alert failed", it) }
+            runCatching { kidMode.tick(Instant.now()) }
+                .onSuccess { used -> used?.let { Log.d(TAG, "Kid mode: $it min today") } }
+                .onFailure { Log.w(TAG, "Kid mode failed", it) }
             // Names only: a reminder's text may be private, it is never logged.
             runCatching { routines.tick(LocalDateTime.now()) }
                 .onSuccess { if (it.isNotEmpty()) Log.i(TAG, "Routines run: ${it.size}") }

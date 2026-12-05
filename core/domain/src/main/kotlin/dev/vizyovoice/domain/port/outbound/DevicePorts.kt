@@ -2,6 +2,7 @@ package dev.vizyovoice.domain.port.outbound
 
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.MediaAction
+import dev.vizyovoice.domain.model.NavKey
 import dev.vizyovoice.domain.model.PrayerDay
 import java.time.LocalDate
 import java.time.ZoneId
@@ -117,6 +118,26 @@ interface ScreenPort {
 interface SpeechPort {
     fun say(text: String)
 }
+
+/** The remote, pressed by the voice through the accessibility service, in whatever app is in front. */
+interface NavigationPort {
+    suspend fun press(key: NavKey): PressResult
+
+    /** Clicks the visible element whose text or description matches [text]. */
+    suspend fun click(text: String): ClickResult
+}
+
+enum class PressResult {
+    PRESSED,
+
+    /** Nothing focused could move that way or be validated (edge of a list, app without accessibility nodes). */
+    NOTHING,
+
+    /** The accessibility service is off. */
+    UNAVAILABLE,
+}
+
+enum class ClickResult { CLICKED, NOT_FOUND, REFUSED, UNAVAILABLE }
 
 interface TimerPort {
     suspend fun schedule(minutes: Int): Boolean

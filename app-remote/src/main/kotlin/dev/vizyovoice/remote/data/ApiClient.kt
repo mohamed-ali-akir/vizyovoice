@@ -6,6 +6,7 @@ import dev.vizyovoice.contracts.CommandRequest
 import dev.vizyovoice.contracts.DisplayMessageRequest
 import dev.vizyovoice.contracts.ErrorDto
 import dev.vizyovoice.contracts.FeedbackDto
+import dev.vizyovoice.contracts.KidModeDto
 import dev.vizyovoice.contracts.MacroDto
 import dev.vizyovoice.contracts.PairRequest
 import dev.vizyovoice.contracts.PairResponse
@@ -59,8 +60,26 @@ interface PairingApi {
     ): ApiResult<String>
 }
 
+/** Settings of the household kept by the projector: prayer alerts and kid mode. */
+interface HouseholdApi {
+    /** Kid mode settings and today's screen time. */
+    suspend fun kidMode(): ApiResult<KidModeDto>
+
+    /** Replaces the kid mode settings; the answer holds today's screen time too. */
+    suspend fun saveKidMode(mode: KidModeDto): ApiResult<KidModeDto>
+
+    /** Alert mode of every prayer ("FAJR" to "DISCREET"…). */
+    suspend fun prayerAlerts(): ApiResult<PrayerAlertsDto>
+
+    /** Changes one prayer's alert; the answer holds every prayer. */
+    suspend fun savePrayerAlert(
+        prayer: String,
+        mode: String,
+    ): ApiResult<PrayerAlertsDto>
+}
+
 /** Authenticated routes. The credentials are read from the [PairingProvider] at each call. */
-interface ProjectorApi {
+interface ProjectorApi : HouseholdApi {
     /** Free sentence (AI then rules). The server always answers 200 with a feedback. */
     suspend fun sendUtterance(text: String): ApiResult<FeedbackDto>
 
@@ -80,15 +99,6 @@ interface ProjectorApi {
     suspend fun saveRoutine(routine: RoutineDto): ApiResult<RoutineDto>
 
     suspend fun deleteRoutine(name: String): ApiResult<Unit>
-
-    /** Alert mode of every prayer ("FAJR" to "DISCREET"…). */
-    suspend fun prayerAlerts(): ApiResult<PrayerAlertsDto>
-
-    /** Changes one prayer's alert; the answer holds every prayer. */
-    suspend fun savePrayerAlert(
-        prayer: String,
-        mode: String,
-    ): ApiResult<PrayerAlertsDto>
 
     /** A message shown full screen and said aloud. A 422 (refused) still carries a [FeedbackDto]. */
     suspend fun sendMessage(
@@ -273,6 +283,23 @@ class ApiClient(
             if (response.status.value in SUCCESS_RANGE) ApiResult.Success(Unit) else ApiResult.Failure(failureOf(response))
         }
 
+    override suspend fun kidMode(): ApiResult<KidModeDto> =
+        authorized { pairing ->
+            val response = http.get(pairing.address.baseUrl + Api.KID_MODE) { bearerAuth(pairing.token) }
+            if (response.status == HttpStatusCode.OK) ApiResult.Success(response.body()) else ApiResult.Failure(failureOf(response))
+        }
+
+    override suspend fun saveKidMode(mode: KidModeDto): ApiResult<KidModeDto> =
+        authorized { pairing ->
+            val response =
+                http.put(pairing.address.baseUrl + Api.KID_MODE) {
+                    bearerAuth(pairing.token)
+                    contentType(ContentType.Application.Json)
+                    setBody(mode)
+                }
+            if (response.status == HttpStatusCode.OK) ApiResult.Success(response.body()) else ApiResult.Failure(failureOf(response))
+        }
+
     override suspend fun prayerAlerts(): ApiResult<PrayerAlertsDto> =
         authorized { pairing ->
             val response = http.get(pairing.address.baseUrl + Api.PRAYER_ALERTS) { bearerAuth(pairing.token) }
@@ -319,32 +346,10 @@ class ApiClient(
             }
         }
 
-    private suspend fun ProducerScope<FeedbackDto>.forwardFeedback(text: String) {
-        val feedback =
-            try {
-                Api.clientJson.decodeFromString(FeedbackDto.serializer(), text)
-            } catch (_: SerializationException) {
-                null // Unknown event shape (newer server): ignored.
-            }
-        if (feedback != null) send(feedback)
-    }
-
     private suspend fun <T> authorized(block: suspend (Pairing) -> ApiResult<T>): ApiResult<T> {
         val pairing = pairingProvider.current() ?: return ApiResult.Failure(ApiError.NotPaired)
         return guarded { block(pairing) }
     }
-
-    private suspend fun <T> guarded(block: suspend () -> ApiResult<T>): ApiResult<T> =
-        try {
-            block()
-        } catch (_: IOException) {
-            // Timeouts (HttpRequestTimeoutException, ConnectTimeoutException), refused connections, no route…
-            ApiResult.Failure(ApiError.Unreachable)
-        } catch (_: ContentConvertException) {
-            ApiResult.Failure(ApiError.Unexpected(null))
-        } catch (_: SerializationException) {
-            ApiResult.Failure(ApiError.Unexpected(null))
-        }
 
     companion object {
         /** Short connection timeout: on a LAN, no answer in 4 s means the projector is off or unreachable. */
@@ -407,4 +412,26 @@ private suspend fun errorBody(response: HttpResponse): ErrorDto? =
         Api.clientJson.decodeFromString(ErrorDto.serializer(), response.bodyAsText())
     } catch (_: SerializationException) {
         null
+    }
+
+private suspend fun ProducerScope<FeedbackDto>.forwardFeedback(text: String) {
+    val feedback =
+        try {
+            Api.clientJson.decodeFromString(FeedbackDto.serializer(), text)
+        } catch (_: SerializationException) {
+            null // Unknown event shape (newer server): ignored.
+        }
+    if (feedback != null) send(feedback)
+}
+
+private suspend fun <T> guarded(block: suspend () -> ApiResult<T>): ApiResult<T> =
+    try {
+        block()
+    } catch (_: IOException) {
+        // Timeouts (HttpRequestTimeoutException, ConnectTimeoutException), refused connections, no route…
+        ApiResult.Failure(ApiError.Unreachable)
+    } catch (_: ContentConvertException) {
+        ApiResult.Failure(ApiError.Unexpected(null))
+    } catch (_: SerializationException) {
+        ApiResult.Failure(ApiError.Unexpected(null))
     }

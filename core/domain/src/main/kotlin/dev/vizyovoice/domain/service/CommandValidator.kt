@@ -133,6 +133,10 @@ class CommandValidator {
                     reminderError(command)
                 }
 
+                is Command.Navigate, is Command.ClickText -> {
+                    navigationError(command)
+                }
+
                 is Command.RunMacro -> {
                     DomainError
                         .UnknownMacro(command.name)
@@ -145,6 +149,22 @@ class CommandValidator {
             }
         return if (error == null) Outcome.Success(command) else Outcome.Failure(error)
     }
+
+    /** A key pressed 1 to 10 times; a click on a short, non-blank text. */
+    private fun navigationError(command: Command): DomainError? =
+        when {
+            command is Command.Navigate && command.times !in Limits.NAV_REPEAT -> {
+                DomainError.NavigationInvalid("Une touche se répète de 1 à ${Limits.NAV_REPEAT.last} fois.")
+            }
+
+            command is Command.ClickText && (command.text.isBlank() || command.text.trim().length > Limits.MAX_CLICK_TEXT_LENGTH) -> {
+                DomainError.NavigationInvalid("Dites le texte du bouton (${Limits.MAX_CLICK_TEXT_LENGTH} caractères au plus).")
+            }
+
+            else -> {
+                null
+            }
+        }
 
     /** Numeric bounds: volume, sleep timer, position in a video. */
     private fun rangeError(command: Command): DomainError? =

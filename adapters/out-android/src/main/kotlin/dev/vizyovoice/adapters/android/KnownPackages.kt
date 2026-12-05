@@ -29,6 +29,7 @@ object KnownPackages {
             KnownApp.FRANCE_TV to listOf("fr.francetv.pluzz"),
             KnownApp.PLUTO_TV to listOf("tv.pluto.android"),
             KnownApp.MOLOTOV to listOf("tv.molotov.app"),
+            KnownApp.JELLYFIN to listOf("org.jellyfin.androidtv", "org.jellyfin.mobile"),
         )
 
     /** First package of [app] accepted by [isLaunchable], or null. */

@@ -25,6 +25,9 @@ interface VideoFinderPort {
         query: String,
         fromChannel: Boolean,
     ): List<FoundVideo>
+
+    /** False when only some channels may be shown (kid mode): no fallback to YouTube's own, unfiltered search. */
+    suspend fun allowsOpenSearch(): Boolean = true
 }
 
 /** One page of the numbered video grid shown on the projector. Numbers run across pages (9 to 16 on page 2). */

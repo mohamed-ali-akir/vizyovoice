@@ -115,6 +115,17 @@ sealed interface Command {
         val fromAyah: Int = 1,
     ) : Command
 
+    /** Presses a key of the remote [times] times (1..10) in whatever app is in front ("flèche bas", "valide"). */
+    data class Navigate(
+        val key: NavKey,
+        val times: Int = 1,
+    ) : Command
+
+    /** Clicks what shows [text] on screen, in any app ("clique sur Profil"), at most 60 characters. */
+    data class ClickText(
+        val text: String,
+    ) : Command
+
     /** A general question nothing else understood ("pourquoi le ciel est bleu ?"): a short spoken answer. */
     data class Ask(
         val question: String,
@@ -141,6 +152,22 @@ enum class KnownApp(
     FRANCE_TV("France TV"),
     PLUTO_TV("Pluto TV"),
     MOLOTOV("Molotov"),
+
+    // The family's own films, served from the PC (wave 2, J17).
+    JELLYFIN("Jellyfin"),
+}
+
+/** Keys of the remote the voice can press. */
+enum class NavKey(
+    val label: String,
+) {
+    UP("Flèche haut"),
+    DOWN("Flèche bas"),
+    LEFT("Flèche gauche"),
+    RIGHT("Flèche droite"),
+    OK("Validé"),
+    BACK("Retour"),
+    HOME("Accueil"),
 }
 
 enum class BrowseAction {

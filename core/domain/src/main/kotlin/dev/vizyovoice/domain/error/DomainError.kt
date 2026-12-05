@@ -134,6 +134,33 @@ sealed class DomainError(
     data object QuranUnavailable :
         DomainError("Le Coran n'a pas pu être chargé : vérifiez la connexion Internet du projecteur.")
 
+    data class KidModeInvalid(
+        val detail: String,
+    ) : DomainError(detail)
+
+    data object ChannelsOnly :
+        DomainError(
+            "Mode enfant : seules les vidéos des chaînes choisies par les parents s'affichent. " +
+                "Dites « cherche » suivi de ce que vous voulez voir.",
+        )
+
+    data object NothingToSelect : DomainError("Rien à sélectionner dans cette direction.")
+
+    data class ClickRefused(
+        val text: String,
+    ) : DomainError("« $text » est à l'écran mais ne réagit pas au clic.")
+
+    data object NavigationUnavailable :
+        DomainError("La navigation à la voix demande le service d'accessibilité de VizyoVoice (voir DEVICE.md).")
+
+    data class TextNotOnScreen(
+        val text: String,
+    ) : DomainError("« $text » n'est pas à l'écran.")
+
+    data class NavigationInvalid(
+        val detail: String,
+    ) : DomainError(detail)
+
     data object WeatherUnavailable :
         DomainError("Météo indisponible : vérifiez la connexion Internet du projecteur.")
 

@@ -2,5 +2,5 @@
 <resources>
     <string name="sleep_service_label">VizyoVoice — minuteur de veille</string>
     <string name="media_access_label">VizyoVoice — avance dans les vidéos</string>
-    <string name="sleep_service_description">Permet à VizyoVoice de mettre le projecteur en veille à la fin du minuteur. Le service ne lit pas l\'écran.</string>
+    <string name="sleep_service_description">Permet à VizyoVoice de mettre le projecteur en veille à la fin du minuteur, et d\'appuyer sur les touches de la télécommande ou de cliquer sur un bouton quand vous le demandez à la voix. Le service lit l\'écran seulement à ce moment-là et n\'enregistre rien.</string>
 </resources>

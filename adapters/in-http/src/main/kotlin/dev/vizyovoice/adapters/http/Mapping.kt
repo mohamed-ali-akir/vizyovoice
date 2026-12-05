@@ -20,6 +20,7 @@ import dev.vizyovoice.domain.model.InfoTopic
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.MediaAction
+import dev.vizyovoice.domain.model.NavKey
 import dev.vizyovoice.domain.model.Prayer
 import dev.vizyovoice.domain.model.PrayerAlerts
 import dev.vizyovoice.domain.model.Routine
@@ -38,6 +39,7 @@ internal fun AppDto.toDomain(): KnownApp =
         AppDto.FRANCE_TV -> KnownApp.FRANCE_TV
         AppDto.PLUTO_TV -> KnownApp.PLUTO_TV
         AppDto.MOLOTOV -> KnownApp.MOLOTOV
+        AppDto.JELLYFIN -> KnownApp.JELLYFIN
     }
 
 internal fun KnownApp.toDto(): AppDto =
@@ -50,6 +52,7 @@ internal fun KnownApp.toDto(): AppDto =
         KnownApp.FRANCE_TV -> AppDto.FRANCE_TV
         KnownApp.PLUTO_TV -> AppDto.PLUTO_TV
         KnownApp.MOLOTOV -> AppDto.MOLOTOV
+        KnownApp.JELLYFIN -> AppDto.JELLYFIN
     }
 
 internal fun MediaActionDto.toDomain(): MediaAction =
@@ -81,10 +84,32 @@ private fun browseAction(name: String): BrowseAction =
 
 private fun CommandDto.playbackToDomain(): Command =
     when (this) {
-        is CommandDto.Media -> Command.Media(action.toDomain())
-        is CommandDto.SeekTo -> Command.SeekTo(seconds)
-        is CommandDto.SeekBy -> Command.SeekBy(seconds)
-        else -> throw BadRequestException("not a playback command")
+        is CommandDto.Media -> {
+            Command.Media(action.toDomain())
+        }
+
+        is CommandDto.SeekTo -> {
+            Command.SeekTo(seconds)
+        }
+
+        is CommandDto.SeekBy -> {
+            Command.SeekBy(seconds)
+        }
+
+        is CommandDto.Navigate -> {
+            Command.Navigate(
+                NavKey.entries.firstOrNull { it.name == key } ?: throw BadRequestException("unknown key"),
+                times,
+            )
+        }
+
+        is CommandDto.ClickText -> {
+            Command.ClickText(text)
+        }
+
+        else -> {
+            throw BadRequestException("not a playback command")
+        }
     }
 
 private fun CommandDto.assistantToDomain(): Command =
@@ -100,7 +125,7 @@ private fun CommandDto.assistantToDomain(): Command =
 
 internal fun CommandDto.toDomain(): Command =
     when (this) {
-        is CommandDto.Media, is CommandDto.SeekTo, is CommandDto.SeekBy -> {
+        is CommandDto.Media, is CommandDto.SeekTo, is CommandDto.SeekBy, is CommandDto.Navigate, is CommandDto.ClickText -> {
             playbackToDomain()
         }
 
@@ -172,6 +197,8 @@ internal fun Command.toDto(): CommandDto =
         is Command.FindVideos -> CommandDto.FindVideos(query, fromChannel)
         is Command.PickVideo -> CommandDto.PickVideo(number)
         is Command.BrowseVideos -> CommandDto.BrowseVideos(action.name)
+        is Command.Navigate -> CommandDto.Navigate(key.name, times)
+        is Command.ClickText -> CommandDto.ClickText(text)
         is Command.RunMacro -> CommandDto.RunMacro(name)
         is Command.SeekTo -> CommandDto.SeekTo(seconds)
         is Command.SeekBy -> CommandDto.SeekBy(seconds)

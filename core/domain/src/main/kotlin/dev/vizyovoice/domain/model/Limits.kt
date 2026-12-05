@@ -29,6 +29,10 @@ object Limits {
     const val MINUTES_PER_DAY = 24 * 60
     const val MAX_ROUTINES = 30
 
+    /** "descends 3 fois": more than this is surely a misheard number. */
+    val NAV_REPEAT = 1..10
+    const val MAX_CLICK_TEXT_LENGTH = 60
+
     /** A routine due while the projector was off is still run if it is at most this late (minutes). */
     const val ROUTINE_CATCH_UP_MINUTES = 5
     const val PIN_LENGTH = 6

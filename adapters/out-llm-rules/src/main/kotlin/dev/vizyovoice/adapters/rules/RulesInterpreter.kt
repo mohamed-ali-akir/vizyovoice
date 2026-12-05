@@ -38,6 +38,9 @@ class RulesInterpreter : InterpreterPort {
             ShowMessageRule,
             // After the reminders and messages: "annonce qu'il va pleuvoir" is an announcement.
             WeatherRule,
+            // Last but one: "va à gauche" or "clique sur Films" only when nothing more specific matched.
+            NavigateRule,
+            ClickTextRule,
             ModeRule,
         )
 

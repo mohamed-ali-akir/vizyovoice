@@ -5,6 +5,7 @@ import dev.vizyovoice.contracts.CommandRequest
 import dev.vizyovoice.contracts.DisplayMessageRequest
 import dev.vizyovoice.contracts.ErrorDto
 import dev.vizyovoice.contracts.FeedbackDto
+import dev.vizyovoice.contracts.KidModeDto
 import dev.vizyovoice.contracts.MacroDto
 import dev.vizyovoice.contracts.PairRequest
 import dev.vizyovoice.contracts.PairResponse
@@ -15,6 +16,7 @@ import dev.vizyovoice.domain.error.DomainError
 import dev.vizyovoice.domain.error.Outcome
 import dev.vizyovoice.domain.model.Feedback
 import dev.vizyovoice.domain.model.Limits
+import dev.vizyovoice.domain.port.inbound.ManageKidMode
 import dev.vizyovoice.domain.port.inbound.ManagePrayerAlerts
 import dev.vizyovoice.domain.port.inbound.ManageRoutines
 import dev.vizyovoice.domain.port.inbound.PairDevice
@@ -99,6 +101,7 @@ fun Application.vizyoModule(
             deps.household.showOnScreen?.let { displayRoutes(it) }
             deps.household.manageRoutines?.let { routineRoutes(it) }
             deps.household.managePrayerAlerts?.let { prayerAlertRoutes(it) }
+            deps.household.manageKidMode?.let { kidModeRoutes(it) }
         }
     }
 }
@@ -200,6 +203,31 @@ private fun Route.routineRoutes(routines: ManageRoutines) {
         when (val deleted = routines.delete(call.parameters["name"].orEmpty())) {
             is Outcome.Success -> call.respond(HttpStatusCode.NoContent)
             is Outcome.Failure -> call.respond(HttpStatusCode.NotFound, ErrorDto(deleted.error.code(), deleted.error.message))
+        }
+    }
+}
+
+private fun Route.kidModeRoutes(kidMode: ManageKidMode) {
+    get(Api.KID_MODE) {
+        call.respond(kidMode.status().toDto())
+    }
+    put(Api.KID_MODE) {
+        when (val saved = kidMode.save(call.receive<KidModeDto>().toDomain())) {
+            is Outcome.Success -> {
+                call.respond(saved.value.toDto())
+            }
+
+            is Outcome.Failure -> {
+                val status =
+                    if (saved.error ==
+                        DomainError.StorageUnavailable
+                    ) {
+                        HttpStatusCode.ServiceUnavailable
+                    } else {
+                        HttpStatusCode.UnprocessableEntity
+                    }
+                call.respond(status, ErrorDto(saved.error.code(), saved.error.message))
+            }
         }
     }
 }

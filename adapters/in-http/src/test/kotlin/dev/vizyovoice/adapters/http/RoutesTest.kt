@@ -7,6 +7,7 @@ import dev.vizyovoice.contracts.CommandRequest
 import dev.vizyovoice.contracts.DisplayMessageRequest
 import dev.vizyovoice.contracts.ErrorDto
 import dev.vizyovoice.contracts.FeedbackDto
+import dev.vizyovoice.contracts.KidModeDto
 import dev.vizyovoice.contracts.MacroDto
 import dev.vizyovoice.contracts.MediaActionDto
 import dev.vizyovoice.contracts.PrayerAlertsDto
@@ -226,6 +227,29 @@ class RoutesTest {
                     }.status shouldBe HttpStatusCode.BadRequest
             }
             client.get(Api.PRAYER_ALERTS).body<PrayerAlertsDto>().modes["FAJR"] shouldBe "OFF"
+        }
+
+    @Test
+    fun `kid mode is read with today's minutes, saved whole, and refused with 422 out of bounds`() =
+        withApp {
+            val client = jsonClient()
+            client.get(Api.KID_MODE).body<KidModeDto>() shouldBe KidModeDto(false, 60, emptyList(), usedToday = 12)
+            val wanted = KidModeDto(true, 45, listOf("Cuisine Ensemble"), usedToday = 999)
+            val saved =
+                client.put(Api.KID_MODE) {
+                    contentType(ContentType.Application.Json)
+                    setBody(wanted)
+                }
+            saved.status shouldBe HttpStatusCode.OK
+            // The phone cannot change the minutes counted by the hub.
+            saved.body<KidModeDto>() shouldBe wanted.copy(usedToday = 12)
+            val tooLong =
+                client.put(Api.KID_MODE) {
+                    contentType(ContentType.Application.Json)
+                    setBody(wanted.copy(dailyMinutes = 1000))
+                }
+            tooLong.status shouldBe HttpStatusCode.UnprocessableEntity
+            tooLong.body<ErrorDto>().code shouldBe "kid_mode_invalid"
         }
 
     @Test

@@ -24,6 +24,8 @@
         <package android:name="fr.francetv.pluzz" />
         <package android:name="tv.pluto.android" />
         <package android:name="tv.molotov.app" />
+        <package android:name="org.jellyfin.androidtv" />
+        <package android:name="org.jellyfin.mobile" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" android:host="www.youtube.com" />

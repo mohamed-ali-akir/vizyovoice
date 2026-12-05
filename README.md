@@ -15,7 +15,7 @@ Conçu pour un Metronic Vizyo (AOSP Android 11, 1 Go de RAM, télécommande D-pa
 - **Erreurs métier en valeurs** (`sealed class` + `Outcome`) : aucune exception métier, et chaque échec est expliqué en français.
 - **Sécurité réseau** : appairage par PIN, jeton de 256 bits, filtre d'IP privées, 10 requêtes/s par client, jeton jamais journalisé (testé).
 - **Testé sur l'appareil réel** : volume, lancement d'applis, overlay, minuteur de veille et démarrage au boot vérifiés sur le projecteur (voir [docs/DEVICE.md](docs/DEVICE.md)). Cela a permis de trouver et contourner un gestionnaire d'arrière-plan de la ROM qui bloquait le service sans aucun log.
-- **Qualité outillée** : 394 tests (JUnit 5, Kotest, MockK, Turbine, `testApplication`, `MockEngine`), couverture du domaine imposée à 80 % minimum par Kover (99,0 % mesurés), detekt, ktlint, CI GitHub Actions.
+- **Qualité outillée** : 627 tests (JUnit 5, Kotest, MockK, Turbine, `testApplication`, `MockEngine`, Robolectric pour les écrans), couverture du domaine imposée à 80 % minimum par Kover (97,6 % mesurés), detekt, ktlint, CI GitHub Actions.
 - **Choix mesurés** : un jeu de 62 phrases réelles compare les interpréteurs. Le modèle par défaut a été choisi sur ces chiffres (voir [Mesures](#mesures)).
 
 ## Architecture
@@ -51,6 +51,21 @@ flowchart LR
 
 Le détail (modules, ports, flux complet d'une phrase, sécurité) se trouve dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Les choix sont justifiés dans [docs/DECISIONS.md](docs/DECISIONS.md).
 
+## Vague 2 : la maison autour du projecteur
+
+La seconde vague (jalons J9 à J17 de [SPEC.md](SPEC.md)) ajoute ce qui sert à toute la famille, gratuit et sans cloud :
+
+- **Sécurité** : l'ADB réseau du projecteur (ouvert sans mot de passe sur cette ROM) est surveillé, signalé à l'écran et refermé automatiquement.
+- **Prières** : horaires de la mosquée lus sur Mawaqit, date hégirienne, mode Ramadan ; à l'heure de chaque prière, pause de la vidéo et nom de la prière en plein écran (voix seule, sans musique).
+- **Coran** : récitation audio verset par verset, texte arabe et sens en français ; un verset du jour sur l'écran d'accueil.
+- **Écran d'accueil** : heure, dates, prochaine prière, météo.
+- **Voix** : Piper sur le PC dit les réponses, annonces et rappels ; questions générales au LLM local avec garde-fous.
+- **Téléphone** : mode « Papa » à gros boutons, envoi de photos et de messages vers l'écran, routines, réglages des prières et du mode enfant.
+- **Navigation** : flèches, validation et clic sur un texte à la voix, dans toutes les applis.
+- **Mode enfant** : minutes de vidéo par jour, avertissement parlé, mise en veille, chaînes YouTube autorisées.
+- **Médias** : grille de vidéos numérotée, chaînes gratuites, serveur Jellyfin sur le PC.
+- **Entretien** : sauvegarde de l'état du projecteur et désactivation réversible des applis inutiles (`tools/projector/`).
+
 ## Ce qu'on peut dire
 
 | Exemple | Action |
@@ -65,6 +80,14 @@ Le détail (modules, ports, flux complet d'une phrase, sécurité) se trouve dan
 | « éteins dans 30 minutes » | Minuteur de veille : pause, puis verrouillage de l'écran |
 | « mode film », « je vais dormir » | Macro (suite de commandes enregistrée) |
 | « baisse le son et mets pause » | Jusqu'à 5 actions enchaînées |
+| « cherche des recettes de couscous », « montre la chaîne de Cuisine Ensemble », puis « mets la 5 », « page suivante », « les plus vues » | Grille de vidéos numérotée par-dessus l'écran |
+| « c'est quand Icha », « quelle est la prochaine prière », « c'est quand l'iftar », « c'est quoi la date hégirienne » | Horaires de la mosquée (Mawaqit) et date hégirienne |
+| « récite la sourate Yassine », « récite-moi la sourate al-Kahf à partir du verset dix » | Récitation verset par verset, arabe et traduction à l'écran |
+| « dis à tout le monde que le dîner est prêt », « rappelle-moi à 18 h d'acheter du pain et du lait » | Annonce et rappel parlés (voix Piper du PC) |
+| « quel temps fait-il ? », « il va pleuvoir demain ? » | Météo Open-Meteo |
+| « pourquoi le ciel est bleu ? » | Réponse courte du LLM local ; refus poli pour l'actualité, la religion et la santé |
+| « flèche bas », « descends 3 fois », « valide », « retour », « clique sur Profil » | Télécommande à la voix dans n'importe quelle appli (accessibilité) |
+| « lance Arte », « ouvre Pluto TV », « lance Jellyfin » | Chaînes gratuites et films de la famille |
 
 ## Prérequis
 
@@ -169,6 +192,10 @@ Pour tester l'API sans téléphone, toutes les routes sont décrites avec des ex
 | GET | `/v1/status` | version, volume, applis disponibles, IA en ligne |
 | GET / POST / DELETE | `/v1/macros` | gestion des macros |
 | WS | `/v1/events` | retours en temps réel |
+| GET / POST / DELETE | `/v1/routines` | routines et rappels à heure fixe |
+| GET / PUT | `/v1/prayer-alerts` | rappel de chaque prière (aucun, discret, complet) |
+| GET / PUT | `/v1/kid-mode` | mode enfant : minutes par jour, chaînes autorisées, minutes du jour |
+| POST | `/v1/display/message`, `/v1/display/photo` | message ou photo en plein écran |
 
 Toutes les routes sauf `/v1/pair` exigent `Authorization: Bearer <token>`.
 
@@ -224,6 +251,9 @@ Les règles échouent sur les phrases libres (« on se regarde des vidéos de ch
 - **SmartTube** : appli tierce qui va contre les conditions d'utilisation de YouTube. YouTube la casse parfois ; elle se met alors à jour d'elle-même. Elle reprend une vidéo déjà vue là où on l'avait laissée.
 - **Position dans la vidéo** : avec l'appli officielle, impossible pendant une publicité YouTube (le lecteur refuse alors tout déplacement). Avancer au-delà d'une coupure publicitaire peut lancer une pub avant la reprise au bon endroit.
 - **IA** : le PC doit être allumé, sinon les règles prennent le relais (« mode hors ligne » dans le retour).
+- **Navigation à la voix** : le projecteur est en Android 11, sans les touches D-pad globales d'Android 13. Les flèches déplacent le focus par l'accessibilité ; une appli qui dessine son interface sans nœuds d'accessibilité n'y réagit pas.
+- **Mode enfant** : le filtre de chaînes porte sur la voix, pas sur la navigation à la télécommande dans SmartTube.
+- **Jellyfin** : serveur installé sur le PC ; l'assistant de démarrage, la règle de pare-feu et le client du projecteur restent à faire à la main ([docs/DEVICE.md](docs/DEVICE.md)).
 
 ## Licence et auteur
 

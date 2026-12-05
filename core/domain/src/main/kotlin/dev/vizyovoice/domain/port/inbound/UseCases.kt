@@ -6,6 +6,8 @@ import dev.vizyovoice.domain.model.DailyVerse
 import dev.vizyovoice.domain.model.Feedback
 import dev.vizyovoice.domain.model.HomeDay
 import dev.vizyovoice.domain.model.HubStatus
+import dev.vizyovoice.domain.model.KidMode
+import dev.vizyovoice.domain.model.KidModeStatus
 import dev.vizyovoice.domain.model.Macro
 import dev.vizyovoice.domain.model.PairingChallenge
 import dev.vizyovoice.domain.model.PairingState
@@ -66,6 +68,14 @@ interface ManageRoutines {
     suspend fun save(routine: Routine): Outcome<Routine>
 
     suspend fun delete(name: String): Outcome<Unit>
+}
+
+/** Kid mode settings and today's screen time, from the parents' phone. */
+interface ManageKidMode {
+    suspend fun status(): KidModeStatus
+
+    /** Replaces the settings; refused when out of bounds. */
+    suspend fun save(mode: KidMode): Outcome<KidModeStatus>
 }
 
 /** Per-prayer alert settings, from the phone. */

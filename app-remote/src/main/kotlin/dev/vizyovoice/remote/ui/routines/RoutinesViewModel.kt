@@ -3,6 +3,7 @@ package dev.vizyovoice.remote.ui.routines
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.vizyovoice.contracts.CommandDto
+import dev.vizyovoice.contracts.KidModeDto
 import dev.vizyovoice.contracts.RoutineDto
 import dev.vizyovoice.remote.R
 import dev.vizyovoice.remote.data.ApiError
@@ -15,6 +16,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.DayOfWeek
 
 /** What a routine does: say a sentence to the room, or run a stored macro. */
@@ -40,6 +43,8 @@ data class RoutinesUiState(
     val editor: RoutineEditorState? = null,
     /** Alert mode per prayer ("FAJR" to "DISCREET"); empty when the projector could not tell. */
     val alerts: Map<String, String> = emptyMap(),
+    /** Null when the projector is too old to have a kid mode: the card is hidden. */
+    val kidMode: KidModeDto? = null,
 )
 
 /** Routines: planned macros and spoken reminders, run by the projector at a fixed time. */
@@ -48,6 +53,7 @@ class RoutinesViewModel(
     private val onUnauthorized: () -> Unit,
 ) : ViewModel() {
     private val _state = MutableStateFlow(RoutinesUiState())
+    private val kidSaves = Mutex()
     val state: StateFlow<RoutinesUiState> = _state.asStateFlow()
 
     fun refresh() {
@@ -61,7 +67,8 @@ class RoutinesViewModel(
                     .orEmpty()
             // Optional: an older projector without prayer alerts simply hides the card.
             val alerts = (api.prayerAlerts() as? ApiResult.Success)?.value?.modes.orEmpty()
-            _state.update { it.copy(alerts = alerts) }
+            val kidMode = (api.kidMode() as? ApiResult.Success)?.value
+            _state.update { it.copy(alerts = alerts, kidMode = kidMode) }
             when (val result = api.routines()) {
                 is ApiResult.Success -> {
                     _state.update { it.copy(loading = false, routines = result.value.sortedBy(RoutineDto::minuteOfDay), macros = macros) }
@@ -92,6 +99,20 @@ class RoutinesViewModel(
             when (val result = api.savePrayerAlert(prayer, mode)) {
                 is ApiResult.Success -> _state.update { it.copy(alerts = result.value.modes) }
                 is ApiResult.Failure -> fail(result.error)
+            }
+        }
+    }
+
+    /** Sends the whole kid mode with [change] applied; the screen shows what the projector kept. */
+    fun changeKidMode(change: KidModeDto.() -> KidModeDto) {
+        viewModelScope.launch {
+            // One save at a time, each from the previous answer: two quick "+15" make +30, not +15.
+            kidSaves.withLock {
+                val current = _state.value.kidMode ?: return@withLock
+                when (val result = api.saveKidMode(current.change())) {
+                    is ApiResult.Success -> _state.update { it.copy(kidMode = result.value) }
+                    is ApiResult.Failure -> fail(result.error)
+                }
             }
         }
     }

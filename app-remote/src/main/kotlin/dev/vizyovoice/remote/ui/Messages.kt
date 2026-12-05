@@ -164,9 +164,39 @@ private fun CommandDto.videoText(): UiText =
             UiText.Res(R.string.command_browse_videos)
         }
 
+        is CommandDto.Navigate -> {
+            UiText.Res(
+                if (times >
+                    1
+                ) {
+                    R.string.command_navigate_times
+                } else {
+                    R.string.command_navigate
+                },
+                listOf(UiText.Res(keyRes(key)), times),
+            )
+        }
+
+        is CommandDto.ClickText -> {
+            UiText.Res(R.string.command_click_text, listOf(text))
+        }
+
         else -> {
             UiText.Res(R.string.command_unsupported)
         }
+    }
+
+@StringRes
+private fun keyRes(key: String): Int =
+    when (key) {
+        "UP" -> R.string.key_up
+        "DOWN" -> R.string.key_down
+        "LEFT" -> R.string.key_left
+        "RIGHT" -> R.string.key_right
+        "OK" -> R.string.key_ok
+        "BACK" -> R.string.key_back
+        "HOME" -> R.string.key_home
+        else -> R.string.key_other
     }
 
 fun AppDto.label(): UiText =
@@ -180,6 +210,7 @@ fun AppDto.label(): UiText =
             AppDto.FRANCE_TV -> R.string.app_france_tv
             AppDto.PLUTO_TV -> R.string.app_pluto_tv
             AppDto.MOLOTOV -> R.string.app_molotov
+            AppDto.JELLYFIN -> R.string.app_jellyfin
         },
     )
 

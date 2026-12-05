@@ -36,6 +36,14 @@ internal class PlayerSessions(
         return true
     }
 
+    /** True when a player session is playing; null without notification access (the state is then unknown). */
+    fun isPlaying(): Boolean? =
+        try {
+            manager.getActiveSessions(access).any { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        } catch (_: SecurityException) {
+            null
+        }
+
     /** Most recently active session that is playing or paused and accepts seeks. */
     private fun player(): MediaController? =
         try {

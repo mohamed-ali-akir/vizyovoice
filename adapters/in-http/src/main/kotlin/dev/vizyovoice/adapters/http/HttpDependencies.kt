@@ -3,6 +3,7 @@ package dev.vizyovoice.adapters.http
 import dev.vizyovoice.domain.port.inbound.ExecuteCommand
 import dev.vizyovoice.domain.port.inbound.GetStatus
 import dev.vizyovoice.domain.port.inbound.HandleUtterance
+import dev.vizyovoice.domain.port.inbound.ManageKidMode
 import dev.vizyovoice.domain.port.inbound.ManageMacros
 import dev.vizyovoice.domain.port.inbound.ManagePrayerAlerts
 import dev.vizyovoice.domain.port.inbound.ManageRoutines
@@ -32,4 +33,6 @@ class HouseholdServices(
     val manageRoutines: ManageRoutines? = null,
     /** `/v1/prayer-alerts` (read, save). */
     val managePrayerAlerts: ManagePrayerAlerts? = null,
+    /** `/v1/kid-mode` (read, save). */
+    val manageKidMode: ManageKidMode? = null,
 )

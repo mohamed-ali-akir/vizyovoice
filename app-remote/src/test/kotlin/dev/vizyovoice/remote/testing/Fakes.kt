@@ -144,6 +144,15 @@ class FakeProjectorApi : ProjectorApi {
         mutableMapOf("FAJR" to "DISCREET", "SHURUQ" to "OFF", "DHUHR" to "FULL", "ASR" to "FULL", "MAGHRIB" to "FULL", "ISHA" to "FULL")
     var alertsError: ApiError? = null
 
+    var kidMode = dev.vizyovoice.contracts.KidModeDto(enabled = false, dailyMinutes = 60)
+
+    override suspend fun kidMode(): ApiResult<dev.vizyovoice.contracts.KidModeDto> = ApiResult.Success(kidMode)
+
+    override suspend fun saveKidMode(mode: dev.vizyovoice.contracts.KidModeDto): ApiResult<dev.vizyovoice.contracts.KidModeDto> {
+        kidMode = mode.copy(usedToday = kidMode.usedToday)
+        return ApiResult.Success(kidMode)
+    }
+
     override suspend fun prayerAlerts(): ApiResult<dev.vizyovoice.contracts.PrayerAlertsDto> =
         alertsError?.let { ApiResult.Failure(it) } ?: ApiResult.Success(dev.vizyovoice.contracts.PrayerAlertsDto(alerts.toMap()))
 

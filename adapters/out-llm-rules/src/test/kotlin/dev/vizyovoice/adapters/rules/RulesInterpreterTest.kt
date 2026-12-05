@@ -14,6 +14,7 @@ import dev.vizyovoice.domain.model.Command.ShowMessage
 import dev.vizyovoice.domain.model.Command.SleepTimer
 import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.MediaAction
+import dev.vizyovoice.domain.model.NavKey
 import dev.vizyovoice.domain.port.outbound.Interpretation
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -39,7 +40,7 @@ class RulesInterpreterTest {
     private fun commandsOf(text: String): List<Command> = interpret(text).shouldBeInstanceOf<Interpretation.Understood>().commands
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("singleCommands", "channelApps")
+    @MethodSource("singleCommands", "channelApps", "navigation")
     fun `understands each supported phrasing`(
         text: String,
         expected: Command,
@@ -250,6 +251,12 @@ class RulesInterpreterTest {
         commandsOf("cherche les quatre saisons") shouldBe listOf(Command.FindVideos("les quatre saisons"))
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = ["appuie sur pause", "appuie sur lecture", "choisis un dessin animé", "clique sur la"])
+    fun `playback words and choices are not clicks on a label`(text: String) {
+        (interpret(text) as? Interpretation.Understood)?.commands?.none { it is Command.ClickText } ?: true shouldBe true
+    }
+
     companion object {
         /** Free channel apps (wave 2, n°11). */
         @JvmStatic
@@ -263,6 +270,34 @@ class RulesInterpreterTest {
                 arguments("lance Pluto TV", LaunchApp(KnownApp.PLUTO_TV)),
                 arguments("ouvre plutotv", LaunchApp(KnownApp.PLUTO_TV)),
                 arguments("démarre Molotov", LaunchApp(KnownApp.MOLOTOV)),
+                arguments("lance Jellyfin", LaunchApp(KnownApp.JELLYFIN)),
+            )
+
+        /** The voice remote (J17): keys and clicks in any app. */
+        @JvmStatic
+        fun navigation(): List<Arguments> =
+            listOf(
+                arguments("flèche bas", Command.Navigate(NavKey.DOWN)),
+                arguments("descends trois fois", Command.Navigate(NavKey.DOWN, 3)),
+                arguments("flèche droite 2 fois", Command.Navigate(NavKey.RIGHT, 2)),
+                arguments("va à gauche", Command.Navigate(NavKey.LEFT)),
+                arguments("vers le haut", Command.Navigate(NavKey.UP)),
+                arguments("valide", Command.Navigate(NavKey.OK)),
+                arguments("appuie sur entrée", Command.Navigate(NavKey.OK)),
+                arguments("retour", Command.Navigate(NavKey.BACK)),
+                arguments("touche retour", Command.Navigate(NavKey.BACK)),
+                arguments("vers le bas", Command.Navigate(NavKey.DOWN)),
+                // Already taken: "descends" alone lowers the volume, "reviens en arrière" seeks back.
+                arguments("descends", AdjustVolume(-10)),
+                arguments("reviens en arrière", Media(MediaAction.SEEK_BACK)),
+                arguments("va à l'accueil", Command.Navigate(NavKey.HOME)),
+                arguments("clique sur Profil", Command.ClickText("Profil")),
+                arguments("sélectionne Paramètres", Command.ClickText("Paramètres")),
+                arguments("appuie sur le bouton Films de famille", Command.ClickText("Films de famille")),
+                // "ok" is a filler word: never a click on the word "sur".
+                arguments("clique sur OK", Command.Navigate(NavKey.OK)),
+                arguments("appuie sur ok", Command.Navigate(NavKey.OK)),
+                arguments("appuie sur le bouton retour", Command.Navigate(NavKey.BACK)),
             )
 
         @JvmStatic

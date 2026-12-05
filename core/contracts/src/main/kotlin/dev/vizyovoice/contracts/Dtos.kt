@@ -15,7 +15,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonTransformingSerializer
 
 @Serializable
-enum class AppDto { YOUTUBE, NETFLIX, KODI, SMARTTUBE, ARTE, FRANCE_TV, PLUTO_TV, MOLOTOV }
+enum class AppDto { YOUTUBE, NETFLIX, KODI, SMARTTUBE, ARTE, FRANCE_TV, PLUTO_TV, MOLOTOV, JELLYFIN }
 
 /**
  * A list of apps that skips the ones this version does not know: a projector updated with a new app must not
@@ -174,6 +174,21 @@ sealed interface CommandDto {
         val action: String,
     ) : CommandDto
 
+    /** [key]: UP, DOWN, LEFT, RIGHT, OK, BACK or HOME, pressed [times] times. */
+    @Serializable
+    @SerialName("navigate")
+    data class Navigate(
+        val key: String,
+        val times: Int = 1,
+    ) : CommandDto
+
+    /** Clicks what shows [text] on the projector's screen. */
+    @Serializable
+    @SerialName("click_text")
+    data class ClickText(
+        val text: String,
+    ) : CommandDto
+
     @Serializable
     @SerialName("run_macro")
     data class RunMacro(
@@ -300,4 +315,16 @@ data class ErrorDto(
 @Serializable
 data class PrayerAlertsDto(
     val modes: Map<String, String>,
+)
+
+/**
+ * Kid mode: [dailyMinutes] of video a day, and only the YouTube [channels] listed (none = every channel).
+ * [usedToday] is read-only: the hub ignores it in a PUT.
+ */
+@Serializable
+data class KidModeDto(
+    val enabled: Boolean,
+    val dailyMinutes: Int,
+    val channels: List<String> = emptyList(),
+    val usedToday: Int = 0,
 )

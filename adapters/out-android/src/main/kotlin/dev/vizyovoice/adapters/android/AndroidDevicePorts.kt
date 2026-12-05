@@ -13,6 +13,7 @@ import dev.vizyovoice.domain.model.KnownApp
 import dev.vizyovoice.domain.model.MediaAction
 import dev.vizyovoice.domain.port.outbound.AppLauncherPort
 import dev.vizyovoice.domain.port.outbound.MediaPort
+import dev.vizyovoice.domain.port.outbound.PlaybackStatePort
 import dev.vizyovoice.domain.port.outbound.SearchResult
 import dev.vizyovoice.domain.port.outbound.VolumePort
 import kotlinx.coroutines.Dispatchers
@@ -117,9 +118,12 @@ class AndroidAppLauncher(
 /** Media keys sent to the active media session (works with YouTube, Netflix, Kodi). */
 class AndroidMedia(
     context: Context,
-) : MediaPort {
+) : MediaPort,
+    PlaybackStatePort {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val sessions = PlayerSessions(context)
+
+    override suspend fun isPlaying(): Boolean? = withContext(Dispatchers.Default) { sessions.isPlaying() }
 
     override suspend fun seekTo(positionMillis: Long): Boolean = withContext(Dispatchers.Default) { sessions.seekTo(positionMillis) }
 

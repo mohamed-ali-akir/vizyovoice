@@ -219,7 +219,7 @@ Ratio = (impact + qualité de vie + waouh) ÷ effort, avec l'effort noté très 
 - Livrable : « flèche bas », « valide », « clique sur Profil » dans n'importe quelle appli ; Jellyfin serveur + client installés et lancés à la voix ; mode enfant (chaînes autorisées, minutes par jour, avertissement puis veille).
 - Dépend de : J15
 - Effort conseillé : high (accessibilité, permissions)
-- [ ] Fait
+- [x] Fait (ADR-025 à ADR-027). Serveur Jellyfin installé et actif sur le PC (port 8096) ; restent à la main l'assistant de démarrage, la règle de pare-feu et l'APK du client sur le projecteur (ADB fermé), voir DEVICE.md. Navigation et mode enfant vérifiés par les tests JVM, pas encore sur l'appareil.
 
 ### Décisions de la vague 2
 - Horaires de prière : Mawaqit, comme le demande l'utilisateur, par la page publique de la mosquée (l'API Mawaqit exige une authentification : HTTP 401). Mosquée par défaut : Essalam de Chalon-sur-Saône (`m-essalam-cs`), seule mosquée de Chalon trouvée sur Mawaqit. Réglable.

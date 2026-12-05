@@ -121,6 +121,21 @@ class RoutinesViewModelTest {
         }
 
     @Test
+    fun `kid mode is loaded with the routines and saved whole`() =
+        runTest {
+            api.kidMode = api.kidMode.copy(usedToday = 20)
+            viewModel.refresh()
+            viewModel.state.value.kidMode
+                ?.usedToday shouldBe 20
+            viewModel.changeKidMode { copy(enabled = true, channels = channels + "Cuisine Ensemble") }
+            api.kidMode.enabled shouldBe true
+            viewModel.state.value.kidMode
+                ?.channels shouldBe listOf("Cuisine Ensemble")
+            viewModel.state.value.kidMode
+                ?.usedToday shouldBe 20
+        }
+
+    @Test
     fun `delete removes it, an expired pairing goes back to pairing`() =
         runTest {
             api.routinesResult = ApiResult.Success(listOf(reminder))

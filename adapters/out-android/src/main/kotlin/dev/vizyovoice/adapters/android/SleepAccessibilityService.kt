@@ -5,8 +5,9 @@ import android.content.Intent
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * Accessibility service used only for [GLOBAL_ACTION_LOCK_SCREEN]: the one way for a non-system app to put
- * the projector to sleep. It listens to no event. Enabled once by the user (or through `adb shell settings`).
+ * Accessibility service: [GLOBAL_ACTION_LOCK_SCREEN], the one way for a non-system app to put the projector to
+ * sleep, and the voice remote ([AccessibilityNavigation]: keys and clicks in the app in front). It ignores every
+ * event. Enabled once by the user (or through `adb shell settings`).
  */
 class SleepAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
@@ -32,6 +33,9 @@ class SleepAccessibilityService : AccessibilityService() {
         private var connected: SleepAccessibilityService? = null
 
         val isConnected: Boolean get() = connected != null
+
+        /** The connected service, for [AccessibilityNavigation]; null when it is not enabled. */
+        internal val current: AccessibilityService? get() = connected
 
         /** Locks the screen; false when the service is not enabled. */
         fun lockScreen(): Boolean = connected?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) ?: false

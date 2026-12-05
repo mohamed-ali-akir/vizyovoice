@@ -52,6 +52,8 @@ adb shell settings put secure enabled_accessibility_services "com.yyl.automouse/
 
 Si le service reste « activé mais non lié » (`dumpsys accessibility`, section « Bound services »), redémarrer le projecteur.
 
+Depuis le J17, le même service sert aussi la télécommande à la voix (« flèche bas », « valide », « clique sur Profil ») : il lit la fenêtre au premier plan, seulement au moment d'une demande. Après la mise à jour qui l'introduit, Android peut redemander l'accord : le réactiver avec la même commande.
+
 ### Le verrouillage d'écran met le projecteur en veille
 
 Le minuteur appelle `GLOBAL_ACTION_LOCK_SCREEN`. Sur ce projecteur, cette action ne fait pas que verrouiller l'écran : l'appareil passe en veille complète. Image et Wi-Fi sont coupés, et ADB se déconnecte. On le rallume avec la télécommande.
@@ -103,3 +105,21 @@ Le minuteur appelle `GLOBAL_ACTION_LOCK_SCREEN`. Sur ce projecteur, cette action
 
 - `Backup-Projector.ps1` ne change rien : il écrit dans `docs/projector-state/<date>/` la liste des applis (toutes, tierces, désactivées), les réglages `global`/`secure`/`system`, les permissions et appops de VizyoVoice et le service d'accessibilité actif. Les lignes qui identifient l'appareil ou le réseau (android_id, adresse Bluetooth, Wi-Fi, comptes, mots de passe, jetons) sont retirées ; les données privées des applis (dont le jeton d'appairage) ne sont jamais lues.
 - `Set-ProjectorApps.ps1` désactive YouTube TV (SmartTube le remplace, VizyoVoice l'ouvre en premier) et WPS Office par `pm disable-user` : rien n'est désinstallé ni effacé. La liste est gardée dans `docs/projector-state/disabled-by-vizyovoice.txt` ; `-Undo` réactive tout. `-DryRun` affiche seulement les commandes.
+
+## Jellyfin : les films de la famille (J17)
+
+Le serveur tourne sur le PC (installé le 5 décembre 2026 par `winget install Jellyfin.Server`, version 12.4, service Windows `JellyfinServer`, démarrage automatique). Il répond sur `http://localhost:8096`.
+
+Reste à faire à la main, une seule fois :
+
+1. **Assistant de démarrage** : ouvrir `http://localhost:8096` sur le PC, choisir le français, créer le compte administrateur (mot de passe choisi par vous) et ajouter le dossier des films (par exemple `D:\Films`).
+2. **Pare-feu** : le réseau Wi-Fi du PC est en profil « Public » et aucune règle n'autorise le port 8096. Le projecteur ne peut donc pas joindre le serveur. Dans un PowerShell administrateur :
+
+   ```powershell
+   New-NetFirewallRule -DisplayName "Jellyfin (réseau local)" -Direction Inbound -Protocol TCP -LocalPort 8096 -RemoteAddress LocalSubnet -Action Allow
+   ```
+
+   La règle n'ouvre le port qu'aux appareils de la box (`LocalSubnet`), pas à Internet.
+3. **Client sur le projecteur** : télécharger l'APK officiel « Jellyfin for Android TV » (`org.jellyfin.androidtv`) depuis `https://repo.jellyfin.org/files/client/android/` ou F-Droid, puis `adb install jellyfin-androidtv.apk` (ADB doit être rouvert, voir « Connexion ADB »). Au premier lancement, entrer l'adresse `http://192.168.1.43:8096`.
+
+Ensuite « lance Jellyfin » ouvre l'appli comme les autres (`KnownApp.JELLYFIN`, paquets `org.jellyfin.androidtv` puis `org.jellyfin.mobile`).

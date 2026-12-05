@@ -1,6 +1,7 @@
 package dev.vizyovoice.hub.di
 
 import android.util.Log
+import dev.vizyovoice.adapters.android.AccessibilityNavigation
 import dev.vizyovoice.adapters.android.AccessibilitySleepTimer
 import dev.vizyovoice.adapters.android.AndroidAppLauncher
 import dev.vizyovoice.adapters.android.AndroidDebugBridge
@@ -31,6 +32,7 @@ import dev.vizyovoice.domain.port.inbound.ExecuteCommand
 import dev.vizyovoice.domain.port.inbound.GetStatus
 import dev.vizyovoice.domain.port.inbound.HandleUtterance
 import dev.vizyovoice.domain.port.inbound.HomeBoard
+import dev.vizyovoice.domain.port.inbound.ManageKidMode
 import dev.vizyovoice.domain.port.inbound.ManageMacros
 import dev.vizyovoice.domain.port.inbound.ManagePrayerAlerts
 import dev.vizyovoice.domain.port.inbound.ManageRoutines
@@ -42,8 +44,11 @@ import dev.vizyovoice.domain.port.outbound.AppLauncherPort
 import dev.vizyovoice.domain.port.outbound.Clock
 import dev.vizyovoice.domain.port.outbound.DebugBridgePort
 import dev.vizyovoice.domain.port.outbound.InterpreterPort
+import dev.vizyovoice.domain.port.outbound.KidModeStorePort
 import dev.vizyovoice.domain.port.outbound.MediaPort
+import dev.vizyovoice.domain.port.outbound.NavigationPort
 import dev.vizyovoice.domain.port.outbound.OverlayPort
+import dev.vizyovoice.domain.port.outbound.PlaybackStatePort
 import dev.vizyovoice.domain.port.outbound.PrayerTimesPort
 import dev.vizyovoice.domain.port.outbound.QuranPort
 import dev.vizyovoice.domain.port.outbound.RecitationPort
@@ -70,8 +75,11 @@ import dev.vizyovoice.domain.service.FeedbackHub
 import dev.vizyovoice.domain.service.GetStatusService
 import dev.vizyovoice.domain.service.HandleUtteranceService
 import dev.vizyovoice.domain.service.HomeService
+import dev.vizyovoice.domain.service.KidModeService
+import dev.vizyovoice.domain.service.KidSafeFinder
 import dev.vizyovoice.domain.service.ManageMacrosService
 import dev.vizyovoice.domain.service.ManageRoutinesService
+import dev.vizyovoice.domain.service.NavigationService
 import dev.vizyovoice.domain.service.PairDeviceService
 import dev.vizyovoice.domain.service.PrayerAlertService
 import dev.vizyovoice.domain.service.PrayerService
@@ -116,18 +124,9 @@ fun hubModule(version: String) =
         // Outbound adapters
         single { DataStoreStorage.create(File(androidContext().filesDir, "vizyo.preferences_pb"), get()) }
         single<StoragePort> { get<DataStoreStorage>() }
+        single<KidModeStorePort> { get<DataStoreStorage>() }
         single<SettingsStore> { get<DataStoreStorage>() }
-        single<VolumePort> { AndroidVolume(androidContext()) }
-        single<AppLauncherPort> { AndroidAppLauncher(androidContext()) }
-        single<MediaPort> { AndroidMedia(androidContext()) }
-        single<OverlayPort> { AndroidOverlay(androidContext()) }
-        single<ScreenPort> { AndroidScreen(androidContext()) }
-        speechServices()
-        single<TimerPort> {
-            val media = get<MediaPort>()
-            AccessibilitySleepTimer(scope = get(), beforeLock = { media.send(MediaAction.PAUSE) })
-        }
-        single<VideoFinderPort> { YouTubeVideoFinder.create() }
+        devicePorts()
         // The remote's keys on the grid run as commands, resolved lazily: the executor itself needs the grid.
         single<VideoGridPort> {
             AndroidVideoGrid(
@@ -163,12 +162,37 @@ fun hubModule(version: String) =
                 get(),
                 get(),
                 pairDevice = get(),
-                household = HouseholdServices(showOnScreen = get(), manageRoutines = get(), managePrayerAlerts = get()),
+                household =
+                    HouseholdServices(
+                        showOnScreen = get(),
+                        manageRoutines = get(),
+                        managePrayerAlerts = get(),
+                        manageKidMode = get(),
+                    ),
             )
         }
         single { VizyoHttpServer(get(), HttpSecurity.standard(get())) }
         single { MdnsAdvertiser(androidContext()) }
     }
+
+/** The projector itself: volume, apps, media, screen, sleep timer, voice remote. */
+private fun Module.devicePorts() {
+    single<VolumePort> { AndroidVolume(androidContext()) }
+    single<AppLauncherPort> { AndroidAppLauncher(androidContext()) }
+    single { AndroidMedia(androidContext()) }
+    single<MediaPort> { get<AndroidMedia>() }
+    single<PlaybackStatePort> { get<AndroidMedia>() }
+    single<OverlayPort> { AndroidOverlay(androidContext()) }
+    single<ScreenPort> { AndroidScreen(androidContext()) }
+    speechServices()
+    single<TimerPort> {
+        val media = get<MediaPort>()
+        AccessibilitySleepTimer(scope = get(), beforeLock = { media.send(MediaAction.PAUSE) })
+    }
+    // Kid mode filters every voice search by channel, the grid's and the direct "mets une vidéo de…".
+    single<VideoFinderPort> { KidSafeFinder(YouTubeVideoFinder.create()) { get<KidModeService>().settings() } }
+    single<NavigationPort> { AccessibilityNavigation() }
+}
 
 /** Spoken answers and announcements: Piper on the PC, played on the projector. */
 private fun Module.interpreters() {
@@ -235,6 +259,8 @@ private fun Module.assistantServices() {
     single { ManageRoutinesService(get(), get(), get()) } bind ManageRoutines::class
     singleOf(::RoutineScheduler)
     singleOf(::PrayerAlertService) { bind<ManagePrayerAlerts>() }
+    singleOf(::NavigationService)
+    single { KidModeService(get(), get(), get(), get(), get(), get()) } bind ManageKidMode::class
     single<AssistantActions> {
         AssistantActions.of(
             get<DebugBridgeGuard>(),
@@ -245,6 +271,7 @@ private fun Module.assistantServices() {
             get<AnswerService>(),
             get<VideoPickerService>(),
             get<ShowOnScreenService>(),
+            get<NavigationService>(),
         )
     }
 }
