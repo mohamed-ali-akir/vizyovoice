@@ -46,14 +46,18 @@ flowchart LR
 | `:adapters:out-llm-rules` | Kotlin/JVM | `InterpreterPort` à règles en français (repli hors ligne) | domain |
 | `:adapters:out-storage` | Kotlin/JVM | `StoragePort` et réglages sur DataStore Preferences | domain |
 | `:adapters:out-youtube` | Kotlin/JVM | `VideoFinderPort` : trouve une vidéo YouTube sans clé d'API (page de résultats, flux RSS de la chaîne) | domain |
-| `:adapters:out-android` | Android library | Volume, lancement d'applis, médias, overlay, minuteur de veille | domain |
+| `:adapters:out-mawaqit` | Kotlin/JVM | `PrayerTimesPort` : horaires de la mosquée lus sur sa page Mawaqit, mis en cache | domain |
+| `:adapters:out-quran` | Kotlin/JVM | `QuranPort` : sourates (texte Uthmani, Hamidullah, audio Alafasy) d'AlQuranCloud, gardées sur disque | domain |
+| `:adapters:out-weather` | Kotlin/JVM | `WeatherPort` : Open-Meteo, sans clé | domain |
+| `:adapters:out-voice` | Kotlin/JVM | `SpeechPort` : phrase envoyée au serveur Piper du PC, WAV joué sur le projecteur | domain |
+| `:adapters:out-android` | Android library | Volume, lancement d'applis, médias, overlay, écran plein (messages, photos, prières), récitation, grille de vidéos, ADB réseau, minuteur de veille et télécommande à la voix (accessibilité) | domain |
 | `:app-projector` | Android app (minSdk 30) | VizyoHub : composition Koin, service foreground, UI Compose TV | domain + tous les adaptateurs |
 | `:app-remote` | Android app (minSdk 26) | VizyoRemote : micro, boutons, macros, appairage | contracts seulement |
 | `:eval` | Kotlin/JVM | Mesure la précision des interpréteurs sur `eval/utterances.csv` | domain, rules, ollama |
 
 ## Ports
 
-**Entrants** (appelés par `in-http` et l'UI du projecteur) : `HandleUtterance`, `ExecuteCommand`, `ManageMacros`, `PairDevice`, `GetStatus`, `ObserveFeedback`.
+**Entrants** (appelés par `in-http` et l'UI du projecteur) : `HandleUtterance`, `ExecuteCommand`, `ManageMacros`, `PairDevice`, `GetStatus`, `ObserveFeedback`, `ShowOnScreen`, `ManageRoutines`, `ManagePrayerAlerts`, `ManageKidMode`, `HomeBoard`.
 
 **Sortants** (implémentés par les adaptateurs) :
 
@@ -65,8 +69,14 @@ flowchart LR
 | `MediaPort` | `AndroidMedia` : touches média (`dispatchMediaKeyEvent`) et déplacement dans la vidéo par la session média du lecteur (`MediaController.seekTo`) |
 | `OverlayPort` | `AndroidOverlay` (`TYPE_APPLICATION_OVERLAY`, repli sur un Toast) |
 | `TimerPort` | `AccessibilitySleepTimer` (`GLOBAL_ACTION_LOCK_SCREEN`) |
-| `VideoFinderPort` | `YouTubeVideoFinder` (Ktor client, délai de 6 s, `null` en cas d'échec) |
-| `StoragePort` | `DataStoreStorage` |
+| `VideoFinderPort` | `YouTubeVideoFinder` (Ktor client, délai de 6 s, `null` en cas d'échec), enveloppé par `KidSafeFinder` (chaînes autorisées du mode enfant) |
+| `StoragePort`, `KidModeStorePort` | `DataStoreStorage` |
+| `PlaybackStatePort` | `AndroidMedia` (sessions média qui jouent, pour le temps d'écran du mode enfant) |
+| `NavigationPort` | `AccessibilityNavigation` (actions globales, focus des nœuds, clic sur un texte) |
+| `ScreenPort`, `RecitationPort`, `VideoGridPort`, `DebugBridgePort` | `AndroidScreen`, `AndroidRecitation`, `AndroidVideoGrid`, `AndroidDebugBridge` |
+| `PrayerTimesPort`, `QuranPort`, `WeatherPort` | `MawaqitPrayerTimes`, `AlQuranCloud`, `OpenMeteoWeather` |
+| `SpeechPort` | `PiperSpeech` (voix du PC) |
+| `AnswerPort` | `OllamaAnswerer` (questions générales, sans outils) |
 | `Clock`, `SecretGenerator` | horloge système, `SecureRandom` |
 
 Les noms de paquets Android (`com.google.android.youtube.tv`…) vivent uniquement dans `out-android/KnownPackages.kt`.
