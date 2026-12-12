@@ -142,4 +142,4 @@ Liste complète, avec Netflix, SmartTube, l'overlay et Jellyfin : [docs/LIMITES.
 
 ## Licence et auteur
 
-Projet personnel de portfolio (BTS SIO SLAM), par Mohamed Ali AKIR.
+Projet personnel de portfolio (BTS SIO SLAM), par Mohamed Ali AKIR, sous licence [MIT](LICENSE).
